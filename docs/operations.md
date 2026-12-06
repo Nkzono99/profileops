@@ -96,7 +96,7 @@ API が恒久的に失敗するようになったら `sources.researchmap.enable
 - 論文一覧と Software ページに schema.org `ScholarlyArticle` / `SoftwareSourceCode` の JSON-LD（本人の著者欄は Home の `Person` を `@id` で指す）
 
 - Home の JSON-LD に `WebSite`（検索結果のサイト名）。研究テーマの図は `assets/` の原寸を残したまま、
-  ビルド時に幅 480 / 960 px の WebP（メタデータなし）を作って `srcset` で配る。Home の最初の図は優先読み込み
+  ビルド時に幅 480 / 640 / 800 / 960 / 1200 px の WebP（メタデータなし）を作って `srcset` で配る。Home の最初の図は優先読み込み
 
 データワークスペースの `static/` に置いたファイルはサイトのルートにそのまま置かれる（Search Console の確認ファイル、favicon など）。
 

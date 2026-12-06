@@ -12,7 +12,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-WIDTHS = (480, 960)
+# Common needs: 400 px column at 1x/2x (desktop), ~360 px at 1.75x/3x (phones).
+WIDTHS = (480, 640, 800, 960, 1200)
 RASTER = {".jpg", ".jpeg", ".png", ".webp"}
 
 
