@@ -223,3 +223,42 @@ def test_geo_llms_txt_item_lists_and_static_files(ws):
     assert all(x["@type"] == "ScholarlyArticle" for x in items)
     assert any({"@id": "https://example.github.io/#person"} in x.get("author", []) for x in items)
     assert any("doi.org" in x.get("sameAs", "") for x in items)
+
+
+def test_news_derived_from_records_with_override_and_feed(ws):
+    import xml.etree.ElementTree as ET
+
+    from profileops.exporters import news as newsmod
+
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    paper = by_ref(reg, "published_papers/1001")  # refereed journal article, public
+    res = pipeline.build(ws)
+    site = res.out / "site"
+    page = (site / "news.html").read_text(encoding="utf-8")
+    assert f'id="news-{paper["id"]}"' in page
+    assert "Paper published in Journal of Fictional Geophysics" in page
+    assert "論文が Journal of Fictional Geophysics に掲載されました" in (site / "ja" / "news.html").read_text(encoding="utf-8")
+    feed = ET.fromstring((site / "news.xml").read_text(encoding="utf-8"))
+    assert feed.tag == "{http://www.w3.org/2005/Atom}feed"
+    assert len(feed.findall("{http://www.w3.org/2005/Atom}entry")) >= 1
+    assert 'type="application/atom+xml"' in (site / "index.html").read_text(encoding="utf-8")
+
+    # A written news item about the record replaces the derived one.
+    reg.put({"id": "news-2026-accepted", "kind": "news", "date": "2023-05-12",
+             "title": {"en": "Our crater paper is out, with a press release"},
+             "relations": [{"type": "about", "id": paper["id"]}],
+             "visibility": "public", "verification": "verified", "origin": {"*": "manual"}})
+    reg.save()
+    res = pipeline.build(ws)
+    page = (res.out / "site" / "news.html").read_text(encoding="utf-8")
+    assert "with a press release" in page and f'id="news-{paper["id"]}"' not in page
+
+    # site.news: kinds / since / exclude, and nothing private is derived.
+    data = public.build_dataset(ws, registry(ws))
+    items = newsmod.items(data["records"], {"news": {"kinds": ["journal"], "since": "2099"}}, ["en"])
+    assert [i["id"] for i in items] == ["news-2026-accepted"]
+    items = newsmod.items(data["records"], {"news": {"auto": False}}, ["en"])
+    assert all(not i.get("derived") for i in items)
+    public_ids = {r["id"] for r in data["records"]}
+    assert all(i["about"] in public_ids for i in newsmod.items(data["records"], {}, ["en"]) if i.get("derived"))

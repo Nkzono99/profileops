@@ -203,6 +203,14 @@ def crossref_dois(dois: Iterable[str], http, limit: int = 50) -> list[Candidate]
 
 
 # --------------------------------------------------------------------------- OpenAlex
+def _openalex_date(w: dict[str, Any]) -> str | None:
+    """OpenAlex writes Jan 1 when only the year is known: keep just the year then."""
+    d = normalize.date(w.get("publication_date"))
+    if d and d.endswith("-01-01"):
+        return d[:4]
+    return d or (str(w["publication_year"]) if w.get("publication_year") else None)
+
+
 def map_openalex(w: dict[str, Any]) -> Candidate | None:
     kind, subtype = OPENALEX_TYPES.get(w.get("type") or "", ("misc", None))
     title = _en(w.get("display_name") or w.get("title"))
@@ -223,7 +231,7 @@ def map_openalex(w: dict[str, Any]) -> Candidate | None:
         "status": "published",
         "title": title,
         "authors": {"en": authors} if authors else None,
-        "date": normalize.date(w.get("publication_date")),
+        "date": _openalex_date(w),
         "venue": _en(_v(loc, "source", "display_name")),
         "volume": b.get("volume"),
         "issue": b.get("issue"),

@@ -29,6 +29,10 @@ DEFAULTS: dict[str, Any] = {
         "tagline": {"en": "", "ja": ""},
         "og_image": "",                  # share image (path under assets/ or URL); default: first highlight
         "google_site_verification": "",  # Search Console "HTML tag" verification token
+        # News: written news records plus items derived from public achievements.
+        # kinds: journal, preprint, book, award, grant, invited_talk, dataset.
+        "news": {"auto": True, "kinds": ["journal", "preprint", "book", "award", "grant", "invited_talk"],
+                 "since": "", "exclude": []},
         "langs": ["en", "ja"],
         "default_lang": "en",
         "pages": ["home", "research", "publications", "presentations", "software", "cv", "news", "contact"],

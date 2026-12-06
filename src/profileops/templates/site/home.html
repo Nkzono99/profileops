@@ -48,7 +48,7 @@
 {% if sec.news %}
 <section>
   <h2>{{ label('recent_news') }}</h2>
-  <ul class="news">{% for n in sec.news[:5] %}<li><time>{{ n.date }}</time> {{ t(n.title) }}</li>{% endfor %}</ul>
+  <ul class="news">{% for n in sec.news[:5] %}<li><time>{{ n.date }}</time> <a href="{{ page_url('news') }}#{{ n.id }}">{{ t(n.title) }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
 

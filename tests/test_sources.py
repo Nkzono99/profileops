@@ -200,3 +200,11 @@ def test_approving_agent_candidate_never_publishes_by_itself(ws, tmp_path):
     msg = review.approve(reg, ib, Journal(ws.journal_dir), item["id"])
     rid = msg.split()[-1]
     assert reg.records[rid]["visibility"] == "private"
+
+
+def test_openalex_year_only_date_is_not_jan_first():
+    w = {"id": "https://openalex.org/W1", "type": "article", "display_name": "A year-only work",
+         "publication_date": "2026-01-01", "publication_year": 2026}
+    assert scholarly.map_openalex(w).data["date"] == "2026"
+    w["publication_date"] = "2026-03-15"
+    assert scholarly.map_openalex(w).data["date"] == "2026-03-15"

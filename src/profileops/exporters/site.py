@@ -20,6 +20,7 @@ from markupsafe import Markup
 
 from ..core import model, normalize
 from ..core.match import is_preprint
+from . import news as newsmod
 from . import seo
 
 LABELS: dict[str, dict[str, str]] = {
@@ -74,6 +75,7 @@ LABELS: dict[str, dict[str, str]] = {
     "role_partner": {"en": "Collaborator", "ja": "連携研究者"},
     "role_research_collaborator": {"en": "Collaborator", "ja": "研究協力者"},
     "other_software": {"en": "Other", "ja": "その他"},
+    "datasets": {"en": "Datasets", "ja": "データセット"},
     "no_items": {"en": "Nothing to show yet.", "ja": "まだ掲載できる項目はありません。"},
 }
 
@@ -378,7 +380,8 @@ class SiteBuilder:
             "highlights": sorted([r for r in self.by_kind("theme") if (r.get("extra") or {}).get("image")
                                   and (r.get("extra") or {}).get("featured", True)],
                                  key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
-            "news": self.by_kind("news"),
+            "news": newsmod.items(self.data["records"], self.cfg.get("site") or {}, self.langs),
+            "datasets": self.by_kind("dataset"),
             "education": self.by_kind("education"),
             "experience": self.by_kind("experience"),
             "grants": self.by_kind("grant"),
@@ -438,6 +441,15 @@ class SiteBuilder:
             written.append(out / "sitemap.xml")
         (out / "robots.txt").write_text(seo.robots(base_url), encoding="utf-8", newline="\n")
         written.append(out / "robots.txt")
+        if base_url and secs["news"]:
+            feed_lang = "en" if "en" in contexts else self.default_lang
+            fctx = contexts[feed_lang]
+            name = model.text(fctx["profile"].get("name"), feed_lang)
+            (out / "news.xml").write_text(newsmod.atom(
+                secs["news"], base=base_url, title=f"{name} — {fctx['label']('news')}", author=name,
+                lang=feed_lang, page_url=seo.absolute(base_url, seo.page_path("news.html", feed_lang, self.default_lang))),
+                encoding="utf-8", newline="\n")
+            written.append(out / "news.xml")
         # llms.txt (llmstxt.org): a plain summary for AI assistants and answer engines.
         llm_lang = "en" if "en" in contexts else self.default_lang
         ctx = contexts[llm_lang]

@@ -27,6 +27,8 @@
 {% else %}
 {% for l in langs %}{% if l != lang %}<link rel="alternate" hreflang="{{ l }}" href="{{ page_url(page, l) }}">{% endif %}{% endfor %}
 {% endif %}
+{% if meta.url and sec.news %}<link rel="alternate" type="application/atom+xml" title="{{ label('news') }}" href="{{ asset }}news.xml">
+{% endif %}
 {% if meta.jsonld %}<script type="application/ld+json">{{ meta.jsonld | safe }}</script>
 {% endif %}
 

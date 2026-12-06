@@ -8,9 +8,10 @@
   <li id="{{ n.id }}">
     <time>{{ n.date }}</time>
     <div>
-      <strong>{{ t(n.title) }}</strong>
+      {% set link = (n.urls or [none])[0] %}
+      <strong>{% if link %}<a href="{{ link }}">{{ t(n.title) }}</a>{% else %}{{ t(n.title) }}{% endif %}</strong>
       {% if n.abstract %}{{ n.abstract[lang] | default(t(n.abstract)) | textblock }}{% endif %}
-      {% for u in n.urls or [] %}<a href="{{ u }}">{{ u }}</a>{% endfor %}
+      {% for u in (n.urls or [])[1:] %}<a href="{{ u }}">{{ u }}</a>{% endfor %}
     </div>
   </li>
 {% endfor %}
