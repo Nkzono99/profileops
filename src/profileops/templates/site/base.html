@@ -58,7 +58,7 @@
 <body class="page-{{ page }}">
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="{{ page_url('home') }}">{{ name }}</a>
+    <a class="brand" href="{{ page_url('home') }}">{% if icons['favicon.svg'] %}<img src="{{ asset }}favicon.svg" alt="" width="24" height="24">{% endif %}{{ name }}</a>
     <nav>
       {% for p in pages %}<a href="{{ page_url(p) }}"{% if p == page %} aria-current="page"{% endif %}>{{ label(p) }}</a>{% endfor %}
       {% if langs|length > 1 %}<span class="lang">{% for l in langs %}{% if l == lang %}<b>{{ l|upper }}</b>{% else %}<a href="{{ page_url(page, l) }}" hreflang="{{ l }}">{{ l|upper }}</a>{% endif %}{% endfor %}</span>{% endif %}
