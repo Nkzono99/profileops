@@ -127,7 +127,8 @@ def test_theme_figures_software_order_and_links(ws):
     prof = dict(reg.profile)
     prof["identifiers"] = {**(prof.get("identifiers") or {}), "orcid": "0000-0002-1825-0097"}
     prof["links"] = [{"label": "orcid", "url": "https://orcid.org/0000-0002-1825-0097/"},
-                     {"label": "j_global", "url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=1"}]
+                     {"label": "j_global", "url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=1"},
+                     {"label": "url", "url": "https://example.github.io/ja/"}]
     prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
     reg.set_profile(prof)
     base = {"visibility": "public", "verification": "verified", "origin": {"*": "manual"}}
@@ -153,3 +154,4 @@ def test_theme_figures_software_order_and_links(ws):
     contact = (site / "contact.html").read_text(encoding="utf-8")
     assert contact.count("orcid.org/0000-0002-1825-0097") == 1
     assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact
+    assert '<a href="https://example.github.io/ja/">' not in contact

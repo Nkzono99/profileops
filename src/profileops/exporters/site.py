@@ -100,13 +100,20 @@ ID_URLS = {
 }
 
 
-def profile_links(profile: dict[str, Any], lang: str) -> list[tuple[str, str]]:
-    """Identifier links first, then profile.links, without repeating a URL."""
+def profile_links(profile: dict[str, Any], lang: str, own: str = "") -> list[tuple[str, str]]:
+    """Identifier links first, then profile.links, without repeating a URL or linking to this site."""
     out: list[tuple[str, str]] = []
+
+    def norm(url: str) -> str:
+        return url.strip().rstrip("/").lower().removeprefix("https://").removeprefix("http://")
+
+    home = norm(own)
     seen: set[str] = set()
 
     def add(url: str, label: str) -> None:
-        key = url.strip().rstrip("/").lower().removeprefix("https://").removeprefix("http://")
+        key = norm(url)
+        if home and (key == home or key.startswith(home + "/")):
+            return
         if url and key not in seen:
             seen.add(key)
             out.append((url, label))
@@ -241,7 +248,7 @@ class SiteBuilder:
 
         return {"t": t, "label": label, "role": role, "authors": authors, "period": period, "cite": cite,
                 "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year,
-                "profile_links": lambda p: profile_links(p or {}, lang)}
+                "profile_links": lambda p: profile_links(p or {}, lang, (self.cfg.get("site") or {}).get("base_url", ""))}
 
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
