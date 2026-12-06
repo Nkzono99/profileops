@@ -6,7 +6,7 @@
 {% for th in sec.themes %}
 <section class="theme" id="{{ th.id }}">
   <h2>{{ t(th.title) }}</h2>
-  {% if th.extra and th.extra.image %}<img class="theme-image" src="{{ th.extra.image }}" alt="">{% endif %}
+  {% if th.extra and th.extra.image %}{{ m.figure(th) }}{% endif %}
   {% if th.abstract %}{{ th.abstract[lang] | default(t(th.abstract)) | textblock }}{% endif %}
   {% set related = (th.relations or []) | selectattr('type', 'equalto', 'related') | list %}
   {% if related %}

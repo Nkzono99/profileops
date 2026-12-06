@@ -1,6 +1,8 @@
 """researchmap import: mapping, idempotency, three-way sync, safety rules."""
 
 import copy
+import json
+import shutil
 
 import pytest
 from conftest import (
@@ -254,3 +256,38 @@ def test_encrypted_zip_needs_password(tmp_path):
     enc.write_bytes(bytes(data))
     with pytest.raises(rm.EncryptedZipError, match="password"):
         rm.parse(enc)
+
+
+def test_export_drop_folder_imported_once_and_replaces_api(ws, monkeypatch):
+    from typer.testing import CliRunner
+
+    from profileops.cli import app
+    from profileops.core import pipeline
+
+    drop = ws.root / "researchmap-export"
+    drop.mkdir()
+    (drop / "rm_researchers20261101-1.jsonl").write_text("not the newest\n", encoding="utf-8")
+    shutil.copy(EXPORT, drop / "rm_researchers20261201-1.jsonl")
+    runner = CliRunner()
+    r = runner.invoke(app, ["run", "--no-fetch", "-C", str(ws.root)])
+    assert r.exit_code == 0, r.output
+    assert "rm_researchers20261201-1.jsonl" in r.output and "16 created" in r.output
+    assert (ws.state_dir / "researchmap-export.yaml").exists()
+    # The same file is not imported again.
+    r = runner.invoke(app, ["run", "--no-fetch", "-C", str(ws.root)])
+    assert r.exit_code == 0 and "researchmap export file" not in r.output
+
+    # A new file stands in for the researchmap API in that run.
+    seen = {}
+
+    def fake_fetch(ws_, names=None, http=None, exclude=()):
+        seen["exclude"] = exclude
+        return [], []
+
+    monkeypatch.setattr(pipeline, "fetch", fake_fetch)
+    lines = [json.loads(x) for x in EXPORT.read_text(encoding="utf-8").splitlines() if x.strip()]
+    (drop / "rm_researchers20261205-1.jsonl").write_text(
+        "\n".join(json.dumps(x, ensure_ascii=False) for x in lines) + "\n\n", encoding="utf-8")
+    results, errors, got = pipeline.collect(ws)
+    assert got and got[0].name == "rm_researchers20261205-1.jsonl" and not errors
+    assert seen["exclude"] == ("researchmap",) and results[0].source == "researchmap"

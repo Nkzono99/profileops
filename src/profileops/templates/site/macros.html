@@ -41,6 +41,14 @@
 </li>
 {% endmacro %}
 
+{% macro figure(th, link=None) %}
+{% set ex = th.extra or {} %}
+<figure class="research-figure">
+  {% if link %}<a href="{{ link }}">{% endif %}<img src="{{ asset }}assets/{{ ex.image }}" alt="{{ t(ex.image_alt) if ex.image_alt is mapping else (ex.image_alt or t(th.title)) }}" loading="lazy">{% if link %}</a>{% endif %}
+  {% if ex.credit %}<figcaption>{% if ex.credit_url %}<a href="{{ ex.credit_url }}">{{ t(ex.credit) if ex.credit is mapping else ex.credit }}</a>{% else %}{{ t(ex.credit) if ex.credit is mapping else ex.credit }}{% endif %}{% if ex.license %} · {{ ex.license }}{% endif %}</figcaption>{% endif %}
+</figure>
+{% endmacro %}
+
 {% macro publist(items, heading) %}
 {% if items %}
 <section>

@@ -65,7 +65,25 @@ http:
   contact_email: ""             # Crossref/OpenAlex の polite pool 用（任意）
 ```
 
-researchmap の Web API は利用申請・承認が必要なため既定で無効。
+researchmap の Web API は既定で無効。
+
+researchmap の公開 API（`api.researchmap.jp/<permalink>`）は認証なしで読めるが、2026-12-21 から
+「申請時に登録された IP アドレス以外からの API アクセス」が制限される予定（researchmap のお知らせ
+2026-12-03）。GitHub Actions のように IP が固定されない環境では使えなくなる見込み。
+
+### API が使えないとき: エクスポートファイルを置く
+
+1. researchmap の業績エクスポート（JSON）をダウンロードする。
+2. データリポジトリの `researchmap-export/`（`sources.researchmap.export_dir`）に置き、commit / push する。
+   GitHub の Web 画面からアップロードしてもよい。
+3. 次の `profileops run`（push で起動）が **ファイル名順で最後の 1 件** を一度だけ取り込む。
+   取り込んだファイルの sha256 は `sync-state/researchmap-export.yaml` に記録され、同じファイルは二度取り込まない。
+   新しいファイルを取り込む回は researchmap API を呼ばない。
+4. パスワード付き zip のままでもよい: リポジトリの secret `RESEARCHMAP_ZIP_PASSWORD` を設定する。
+
+エクスポートは非公開項目も含むので、置くのは **非公開のデータリポジトリだけ**（Registry と同じ扱い）。
+API が恒久的に失敗するようになったら `sources.researchmap.enabled: false` にして、エクスポート運用に切り替える
+（API とエクスポートは同じ ID を使うので、切り替えても重複しない）。
 
 ## 6. 障害時
 

@@ -19,6 +19,7 @@ sources:
     enabled: false             # the Web API needs approval; import the JSON export instead
     permalink: ""
     complete: true             # an export file lists everything: enables deletion candidates
+    export_dir: researchmap-export   # commit an export here; `run` imports the newest new file once
   orcid:
     enabled: false
   crossref:

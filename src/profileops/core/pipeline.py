@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +17,7 @@ from ..sources import researchmap as rm
 from ..sources import scholarly
 from ..sources.base import SourceResult
 from . import model
-from .config import Workspace, now
+from .config import Workspace, now, now_iso
 from .http import Http, HttpError
 from .inbox import Inbox
 from .journal import Journal
@@ -96,11 +98,12 @@ def researchmap_from_file(ws: Workspace, path: Path, complete: bool | None = Non
     return result
 
 
-def fetch(ws: Workspace, names: list[str] | None = None, http: Http | None = None) -> tuple[list[SourceResult], list[str]]:
+def fetch(ws: Workspace, names: list[str] | None = None, http: Http | None = None,
+          exclude: tuple[str, ...] = ()) -> tuple[list[SourceResult], list[str]]:
     cfg = ws.config
     http = http or Http.from_config(cfg, token=os.environ.get("GITHUB_TOKEN"))
     researcher = cfg["researcher"]
-    selected = names or [n for n in SOURCES if ws.source_cfg(n).get("enabled")]
+    selected = [n for n in names or [n for n in SOURCES if ws.source_cfg(n).get("enabled")] if n not in exclude]
     results: list[SourceResult] = []
     errors: list[str] = []
     orcid = ws.source_cfg("orcid").get("id") or researcher.get("orcid")
@@ -147,6 +150,57 @@ def fetch(ws: Workspace, names: list[str] | None = None, http: Http | None = Non
     return results, errors
 
 
+# --------------------------------------------------------------------------- export drop folder
+EXPORT_SUFFIXES = (".jsonl", ".json", ".zip")
+DROP_STATE = "researchmap-export.yaml"
+
+
+def researchmap_drop(ws: Workspace) -> tuple[Path, str] | None:
+    """The newest researchmap export in `sources.researchmap.export_dir` not imported yet.
+
+    For when the API cannot be used: commit the export file researchmap gives you to this
+    folder and the next `run` imports it once. "Newest" is the last file name in sort
+    order (researchmap names its exports with the date).
+    """
+    d = ws.source_cfg("researchmap").get("export_dir")
+    folder = ws.root / d if d else None
+    if not folder or not folder.is_dir():
+        return None
+    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXPORT_SUFFIXES)
+    if not files:
+        return None
+    digest = hashlib.sha256(files[-1].read_bytes()).hexdigest()
+    state = ws.state_dir / DROP_STATE
+    if state.exists() and (load_yaml(state) or {}).get("sha256") == digest:
+        return None
+    return files[-1], digest
+
+
+def mark_drop_imported(ws: Workspace, path: Path, digest: str) -> None:
+    write_yaml(ws.state_dir / DROP_STATE, {"file": path.name, "sha256": digest, "imported_at": now_iso()})
+
+
+def collect(ws: Workspace, online: bool = True) -> tuple[list[SourceResult], list[str], tuple[Path, str] | None]:
+    """Sources for a scheduled run: a new export file, then the enabled online sources.
+
+    A new researchmap export replaces the researchmap API for that run, so an older
+    file and the live API never pull the same records back and forth.
+    """
+    results: list[SourceResult] = []
+    errors: list[str] = []
+    drop = researchmap_drop(ws)
+    if drop:
+        try:
+            results.append(researchmap_from_file(ws, drop[0], password=os.environ.get("PROFILEOPS_ZIP_PASSWORD")))
+        except (ValueError, OSError, zipfile.BadZipFile) as e:
+            errors.append(f"researchmap export {drop[0].name}: {e}")
+            drop = None
+    if not online:
+        return results, errors, drop
+    fetched, errs = fetch(ws, exclude=("researchmap",) if drop else ())
+    return results + fetched, errors + errs, drop
+
+
 def metrics_due(ws: Workspace) -> bool:
     p = ws.registry_dir / "metrics.yaml"
     if not p.exists():
@@ -179,7 +233,7 @@ def build(ws: Workspace, out: Path | None = None, *, pdf: bool = False) -> Build
     out = (out or ws.build_dir).resolve()
     site_dir = out / "site"
     builder = SiteBuilder(data, ws.config)
-    files = builder.build(site_dir)
+    files = builder.build(site_dir, assets=ws.root / "assets")
     data_dir = site_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     exports = {

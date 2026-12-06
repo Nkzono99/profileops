@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["registry/**", "profileops.yaml"]
+    paths: ["registry/**", "profileops.yaml", "assets/**", "researchmap-export/**"]
 
 concurrency:
   group: profileops
@@ -37,6 +37,8 @@ jobs:
         run: $PROFILEOPS run --ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Only for a password-protected researchmap export zip in researchmap-export/.
+          PROFILEOPS_ZIP_PASSWORD: ${{ secrets.RESEARCHMAP_ZIP_PASSWORD }}
 
       # Commit whatever was reconciled even if one source failed (partial failure is reported).
       - name: Commit registry changes

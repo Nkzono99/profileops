@@ -59,6 +59,8 @@ LABELS: dict[str, dict[str, str]] = {
     "print": {"en": "Save as PDF", "ja": "PDFで保存"},
     "all_publications": {"en": "All publications", "ja": "すべての業績"},
     "projects": {"en": "Research themes", "ja": "研究テーマ"},
+    "highlights": {"en": "Research highlights", "ja": "研究ハイライト"},
+    "more_research": {"en": "More about my research", "ja": "研究内容をもっと見る"},
     "related": {"en": "Related publications", "ja": "関連業績"},
     "links": {"en": "Links", "ja": "リンク"},
     "email": {"en": "Email", "ja": "メール"},
@@ -82,6 +84,42 @@ PAGE_FILES = {
 
 def _template_dir() -> Path:
     return Path(str(resources.files("profileops") / "templates" / "site"))
+
+
+LINK_LABELS = {
+    "orcid": "ORCID", "researchmap": "researchmap", "google_scholar": "Google Scholar",
+    "github": "GitHub", "j_global": "J-GLOBAL", "kaken": "KAKEN", "scopus": "Scopus",
+    "researcher_id": "Web of Science ResearcherID", "researchgate": "ResearchGate",
+    "linkedin": "LinkedIn", "x": "X", "twitter": "X",
+}
+ID_URLS = {
+    "orcid": ("https://orcid.org/{}", "ORCID: {}"),
+    "researchmap": ("https://researchmap.jp/{}", "researchmap"),
+    "google_scholar": ("https://scholar.google.com/citations?user={}", "Google Scholar"),
+    "github": ("https://github.com/{}", "GitHub"),
+}
+
+
+def profile_links(profile: dict[str, Any], lang: str) -> list[tuple[str, str]]:
+    """Identifier links first, then profile.links, without repeating a URL."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def add(url: str, label: str) -> None:
+        key = url.strip().rstrip("/").lower().removeprefix("https://").removeprefix("http://")
+        if url and key not in seen:
+            seen.add(key)
+            out.append((url, label))
+
+    ids = profile.get("identifiers") or {}
+    for key, (url, label) in ID_URLS.items():
+        if ids.get(key):
+            add(url.format(ids[key]), label.format(ids[key]))
+    for link in profile.get("links") or []:
+        label = link.get("label")
+        label = model.text(label, lang) if isinstance(label, dict) else str(label or link.get("url", ""))
+        add(str(link.get("url") or ""), LINK_LABELS.get(label.lower(), label))
+    return out
 
 
 def _text_html(value: Any) -> Markup:
@@ -202,7 +240,8 @@ class SiteBuilder:
             return label(key) if key in LABELS else str(code).replace("_", " ")
 
         return {"t": t, "label": label, "role": role, "authors": authors, "period": period, "cite": cite,
-                "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year}
+                "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year,
+                "profile_links": lambda p: profile_links(p or {}, lang)}
 
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
@@ -221,8 +260,13 @@ class SiteBuilder:
             "books": self.by_kind("book"),
             "invited": [r for r in self.by_kind("presentation") if (r.get("flags") or {}).get("invited")],
             "talks": [r for r in self.by_kind("presentation") if not (r.get("flags") or {}).get("invited")],
-            "software": self.by_kind("software"),
+            # Manual extra.order first, then the most recent.
+            "software": sorted(sorted(self.by_kind("software"), key=lambda r: (r.get("date") or "", r["id"]), reverse=True),
+                               key=lambda r: (r.get("extra") or {}).get("order", 999)),
             "themes": sorted(self.by_kind("theme"), key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
+            "highlights": sorted([r for r in self.by_kind("theme") if (r.get("extra") or {}).get("image")
+                                  and (r.get("extra") or {}).get("featured", True)],
+                                 key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
             "news": self.by_kind("news"),
             "education": self.by_kind("education"),
             "experience": self.by_kind("experience"),
@@ -239,7 +283,7 @@ class SiteBuilder:
         }
 
     # ------------------------------------------------------------------ build
-    def build(self, out: Path) -> list[Path]:
+    def build(self, out: Path, assets: Path | None = None) -> list[Path]:
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
@@ -260,6 +304,9 @@ class SiteBuilder:
                 path = base / PAGE_FILES[page]
                 path.write_text(tpl.render(page=page, **ctx), encoding="utf-8", newline="\n")
                 written.append(path)
+        if assets is not None and assets.is_dir():
+            # Public media (figures etc.) kept in the data workspace under assets/.
+            shutil.copytree(assets, out / "assets", dirs_exist_ok=True)
         shutil.copyfile(_template_dir() / "style.css", out / "style.css")
         (out / ".nojekyll").write_text("", encoding="utf-8")
         written.append(out / "style.css")

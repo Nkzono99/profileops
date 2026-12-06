@@ -32,7 +32,7 @@ DEFAULTS: dict[str, Any] = {
         "show_superseded_preprints": False,
     },
     "sources": {
-        "researchmap": {"enabled": False, "permalink": "", "complete": True},
+        "researchmap": {"enabled": False, "permalink": "", "complete": True, "export_dir": "researchmap-export"},
         "orcid": {"enabled": False, "id": ""},
         "crossref": {"enabled": False},
         "openalex": {"enabled": False, "metrics_interval_days": 7},
@@ -63,10 +63,12 @@ DEFAULTS: dict[str, Any] = {
             "grant": ["system_name", "category", "role", "offer_organization"],
             "experience": ["section", "job"],
             "education": ["department", "course"],
-            "software": ["license", "language", "homepage", "latest_release"],
+            "software": ["license", "language", "homepage", "latest_release", "order"],
             "award": ["association"],
             "committee": ["association", "committee_type"],
             "presentation": ["presentation_type"],
+            # Research themes: figure (path under assets/), alt text, attribution, ordering.
+            "theme": ["image", "image_alt", "credit", "credit_url", "license", "order", "featured", "summary"],
         },
     },
     "policy": {

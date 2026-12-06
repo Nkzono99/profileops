@@ -117,3 +117,39 @@ def test_name_variants():
     v = name_variants("Jin NAKAZONO")
     assert "J. NAKAZONO" in v and "NAKAZONO, J." in v
     assert name_variants("中園 仁") == set()
+
+
+def test_theme_figures_software_order_and_links(ws):
+    from profileops.core.storage import write_yaml
+
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    prof = dict(reg.profile)
+    prof["identifiers"] = {**(prof.get("identifiers") or {}), "orcid": "0000-0002-1825-0097"}
+    prof["links"] = [{"label": "orcid", "url": "https://orcid.org/0000-0002-1825-0097/"},
+                     {"label": "j_global", "url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=1"}]
+    prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
+    reg.set_profile(prof)
+    base = {"visibility": "public", "verification": "verified", "origin": {"*": "manual"}}
+    reg.put({"id": "theme-cave", "kind": "theme", "title": {"en": "Cave plasma"},
+             "extra": {"image": "research/cave.jpg", "credit": {"en": "From Kenkyu (2025)"},
+                       "license": "CC BY 4.0", "summary": {"en": "Charging in caves."}}, **base})
+    for rid, date, extra in [("sw-old", "2019-01-01", {}), ("sw-new", "2025-01-01", {}),
+                             ("sw-main", "2018-01-01", {"order": 1})]:
+        reg.put({"id": rid, "kind": "software", "title": {"en": rid}, "date": date, "extra": extra,
+                 "identifiers": {"github": f"taro/{rid}"}, **base})
+    reg.save()
+    write_yaml(ws.root / "assets" / "research" / "cave.jpg", "not really a jpeg")
+
+    res = pipeline.build(ws)
+    assert not res.leaks
+    site = res.out / "site"
+    assert (site / "assets" / "research" / "cave.jpg").exists()
+    home = (site / "index.html").read_text(encoding="utf-8")
+    assert 'src="assets/research/cave.jpg"' in home and "CC BY 4.0" in home
+    assert 'src="../assets/research/cave.jpg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
+    sw = (site / "software.html").read_text(encoding="utf-8")
+    assert sw.index("sw-main") < sw.index("sw-new") < sw.index("sw-old")
+    contact = (site / "contact.html").read_text(encoding="utf-8")
+    assert contact.count("orcid.org/0000-0002-1825-0097") == 1
+    assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact

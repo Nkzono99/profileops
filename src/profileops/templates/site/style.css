@@ -66,7 +66,14 @@ h3.year { font-size: 1rem; color: var(--muted); margin: 20px 0 6px; }
 .print-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .contact dt { font-weight: 600; margin-top: 12px; }
 .contact dd { margin: 0; color: var(--muted); }
-.theme-image { max-width: 100%; border-radius: 8px; }
+.research-figure { margin: 0 0 12px; }
+.research-figure img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.research-figure figcaption { font-size: .78rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+.highlight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.highlight h3 { font-size: 1.02rem; margin: 4px 0 4px; line-height: 1.4; }
+.highlight h3 a { color: var(--fg); }
+.highlight p { margin: 0; color: var(--muted); font-size: .93rem; }
+.theme .research-figure { max-width: 720px; }
 .site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
 .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 16px; padding-bottom: 24px; }
 @media (max-width: 600px) {

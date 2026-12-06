@@ -11,16 +11,11 @@
   {% if c.address %}<dt>{{ label('address') }}</dt><dd>{{ t(c.address) if c.address is mapping else c.address }}</dd>{% endif %}
   {% for k, v in c.items() %}{% if k not in ['email', 'address'] %}<dt>{{ k }}</dt><dd>{{ t(v) if v is mapping else v }}</dd>{% endif %}{% endfor %}
 </dl>
-{% if profile.links or profile.identifiers %}
+{% set plinks = profile_links(profile) %}
+{% if plinks %}
 <h2>{{ label('links') }}</h2>
 <ul class="links-list">
-  {% if profile.identifiers %}
-  {% if profile.identifiers.orcid %}<li><a href="https://orcid.org/{{ profile.identifiers.orcid }}">ORCID: {{ profile.identifiers.orcid }}</a></li>{% endif %}
-  {% if profile.identifiers.researchmap %}<li><a href="https://researchmap.jp/{{ profile.identifiers.researchmap }}">researchmap</a></li>{% endif %}
-  {% if profile.identifiers.google_scholar %}<li><a href="https://scholar.google.com/citations?user={{ profile.identifiers.google_scholar }}">Google Scholar</a></li>{% endif %}
-  {% if profile.identifiers.github %}<li><a href="https://github.com/{{ profile.identifiers.github }}">GitHub</a></li>{% endif %}
-  {% endif %}
-  {% for l in profile.links or [] %}<li><a href="{{ l.url }}">{{ t(l.label) if l.label is mapping else l.label }}</a></li>{% endfor %}
+  {% for url, text in plinks %}<li><a href="{{ url }}">{{ text }}</a></li>{% endfor %}
 </ul>
 {% endif %}
 {% endblock %}

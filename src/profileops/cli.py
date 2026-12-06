@@ -554,13 +554,14 @@ def preview(port: int = 8000, root: RootOpt = None) -> None:
 @app.command()
 def run(
     ci: Annotated[bool, typer.Option(help="CI mode: write a GitHub job summary")] = False,
-    no_fetch: Annotated[bool, typer.Option(help="Skip online sources")] = False,
+    no_fetch: Annotated[bool, typer.Option(help="Skip online sources (a new export file is still imported)")] = False,
     root: RootOpt = None,
 ) -> None:
-    """Scheduled pipeline: fetch enabled sources -> reconcile -> validate -> build -> leak check.
+    """Scheduled pipeline: export file / online sources -> reconcile -> validate -> build -> leak check.
 
-    A source failure is reported and the others continue; the last good registry and
-    site stay untouched for that source (spec 11).
+    A new researchmap export in sources.researchmap.export_dir is imported once and
+    replaces the researchmap API for that run. A source failure is reported and the
+    others continue; the last good registry and site stay untouched for that source (spec 11).
     """
     from .core import pipeline
     from .core.registry import Registry
@@ -568,17 +569,19 @@ def run(
 
     ws = _ws(root)
     lines = [f"## profileops run ({now_iso()})", ""]
-    errors: list[str] = []
-    if not no_fetch:
-        results, errors = pipeline.fetch(ws)
-        if results:
-            try:
-                run_res = pipeline.apply_results(ws, results, actor="profileops-ci")
-                for r in run_res.reports:
-                    lines.append(f"- {r.summary()}")
-                    lines += [f"  - inbox: {i}" for i in r.queued]
-            except SafetyError as e:
-                errors.append(str(e))
+    results, errors, drop = pipeline.collect(ws, online=not no_fetch)
+    if drop:
+        lines.append(f"- researchmap export file: {drop[0].name}")
+    if results:
+        try:
+            run_res = pipeline.apply_results(ws, results, actor="profileops-ci")
+            for r in run_res.reports:
+                lines.append(f"- {r.summary()}")
+                lines += [f"  - inbox: {i}" for i in r.queued]
+            if drop:
+                pipeline.mark_drop_imported(ws, *drop)
+        except SafetyError as e:
+            errors.append(str(e))
     issues = run_validate(Registry(ws).load())
     n_err = sum(1 for i in issues if i.level == "error")
     lines.append(f"- validate: {n_err} error(s), {len(issues) - n_err} warning(s)")
