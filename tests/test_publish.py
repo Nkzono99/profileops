@@ -204,12 +204,18 @@ def test_geo_llms_txt_item_lists_and_static_files(ws):
 
     import_file(ws, EXPORT)
     (ws.root / "static").mkdir()
+    (ws.root / "static" / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
     (ws.root / "static" / "google123.html").write_text("google-site-verification: google123.html\n",
                                                         encoding="utf-8")
     res = pipeline.build(ws)
     assert not res.leaks
     site = res.out / "site"
     assert (site / "google123.html").read_text(encoding="utf-8").startswith("google-site-verification")
+    assert (site / "favicon.svg").exists()
+    home = (site / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in home
+    assert 'href="../favicon.svg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
+    assert "apple-touch-icon" not in home
     llms = (site / "llms.txt").read_text(encoding="utf-8")
     assert llms.startswith("# Taro Kenkyu (研究 太郎)\n")
     assert "Surface charging of lunar craters under solar wind" in llms

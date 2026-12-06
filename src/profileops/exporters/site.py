@@ -408,6 +408,9 @@ class SiteBuilder:
         written = []
         secs = self.sections()
         contexts: dict[str, dict[str, Any]] = {}
+        # Site icons dropped into static/ are linked from every page.
+        icons = {name: (static / name).is_file() if static is not None else False
+                 for name in ("favicon.svg", "favicon.ico", "apple-touch-icon.png")}
         for lang in self.langs:
             base = out if lang == self.default_lang else out / lang
             base.mkdir(parents=True, exist_ok=True)
@@ -416,6 +419,7 @@ class SiteBuilder:
                 "data": self.data, "profile": self.data.get("profile") or {},
                 "site": self.data.get("site") or {}, "pages": self.pages, "sec": secs,
                 "asset": "" if lang == self.default_lang else "../",
+                "icons": icons,
                 **self.ctx_helpers(lang),
             }
             contexts[lang] = ctx

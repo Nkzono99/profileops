@@ -32,6 +32,12 @@
 {% if meta.jsonld %}<script type="application/ld+json">{{ meta.jsonld | safe }}</script>
 {% endif %}
 
+{% if icons['favicon.ico'] %}<link rel="icon" href="{{ asset }}favicon.ico" sizes="32x32">
+{% endif %}
+{% if icons['favicon.svg'] %}<link rel="icon" href="{{ asset }}favicon.svg" type="image/svg+xml">
+{% endif %}
+{% if icons['apple-touch-icon.png'] %}<link rel="apple-touch-icon" href="{{ asset }}apple-touch-icon.png">
+{% endif %}
 <link rel="stylesheet" href="{{ asset }}style.css">
 </head>
 <body class="page-{{ page }}">
