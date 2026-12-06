@@ -4,12 +4,13 @@
   --muted: #5d6675;
   --line: #e3e8ec;
   --accent: #007c99;
+  --accent-ink: #00657c; /* accent for small text on tinted chips (keeps 4.5:1) */
   --bg: #ffffff;
   --chip: #eef5f7;
   --max: 880px;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --fg: #e3e8ee; --heading: #f0f4f8; --muted: #9aa5b4; --line: #26313d; --accent: #64d7e1; --bg: #111821; --chip: #1a2530; }
+  :root { --fg: #e3e8ee; --heading: #f0f4f8; --muted: #9aa5b4; --line: #26313d; --accent: #64d7e1; --accent-ink: #64d7e1; --bg: #111821; --chip: #1a2530; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -60,7 +61,7 @@ h3.year { font-size: .95rem; color: var(--accent); margin: 24px 0 4px; font-vari
 .item .authors, .item .cite { color: var(--muted); font-size: .95rem; }
 .item .links { display: flex; gap: 12px; font-size: .9rem; }
 .me { text-decoration: underline; text-underline-offset: 3px; color: var(--fg); }
-.tag { display: inline-block; font-size: .75rem; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--accent); font-weight: 600; margin-left: 6px; }
+.tag { display: inline-block; font-size: .75rem; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--accent-ink); font-weight: 600; margin-left: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { background: var(--chip); border-radius: 999px; padding: 2px 12px; font-size: .9rem; }
 .news, .news-full { list-style: none; padding: 0; }

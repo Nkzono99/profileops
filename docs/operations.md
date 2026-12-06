@@ -95,6 +95,9 @@ API が恒久的に失敗するようになったら `sources.researchmap.enable
 - `llms.txt`（llmstxt.org 形式）: AI アシスタント・回答エンジン向けの要約（自己紹介、識別子、研究テーマ、全論文と DOI、ソフトウェア、ページ一覧、日本語の要約）
 - 論文一覧と Software ページに schema.org `ScholarlyArticle` / `SoftwareSourceCode` の JSON-LD（本人の著者欄は Home の `Person` を `@id` で指す）
 
+- Home の JSON-LD に `WebSite`（検索結果のサイト名）。研究テーマの図は `assets/` の原寸を残したまま、
+  ビルド時に幅 480 / 960 px の WebP（メタデータなし）を作って `srcset` で配る。Home の最初の図は優先読み込み
+
 データワークスペースの `static/` に置いたファイルはサイトのルートにそのまま置かれる（Search Console の確認ファイル、favicon など）。
 
 設定は `site.tagline`（Home の title に名前と並べる一言）と、共有画像 `site.og_image`（既定は最初の研究ハイライトの図）。

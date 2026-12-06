@@ -36,7 +36,7 @@
     {% set href = page_url('research') ~ '#' ~ th.id %}
     <article class="highlight">
       <figure>
-        {% if ex.image %}<a class="highlight-media" href="{{ href }}"><img src="{{ asset }}assets/{{ ex.image }}" alt="{{ t(ex.image_alt) if ex.image_alt is mapping else (ex.image_alt or t(th.title)) }}" loading="lazy"></a>{% endif %}
+        {% if ex.image %}<a class="highlight-media" href="{{ href }}">{{ m.img(th, '(max-width: 760px) calc(100vw - 54px), 400px', 'high' if loop.first else 'eager') }}</a>{% endif %}
         <figcaption>
           <h3><a href="{{ href }}">{{ t(th.title) }}</a></h3>
           {% if ex.summary %}<p class="summary">{{ t(ex.summary) if ex.summary is mapping else ex.summary }}</p>{% endif %}

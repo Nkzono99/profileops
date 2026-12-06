@@ -1,13 +1,14 @@
 {% macro pub(r) %}
+{% set ttl = t(r.title) %}
 <li class="item" id="{{ r.id }}">
   <span class="title">{{ t(r.title) }}</span>
   {% if r.authors %}<span class="authors">{{ authors(r) }}</span>{% endif %}
   <span class="cite">{{ cite(r) }}</span>
   <span class="links">
-    {% if doi_url(r) %}<a href="{{ doi_url(r) }}">DOI</a>{% endif %}
-    {% if arxiv_url(r) %}<a href="{{ arxiv_url(r) }}">arXiv</a>{% endif %}
-    {% for v in r.versions or [] %}{% if v.identifiers and v.identifiers.arxiv and v.identifiers.arxiv != (r.identifiers or {}).arxiv %}<a href="https://arxiv.org/abs/{{ v.identifiers.arxiv }}">{{ label('preprint') }}</a>{% elif v.identifiers and v.identifiers.doi %}<a href="https://doi.org/{{ v.identifiers.doi }}">{{ label('preprint') }}</a>{% endif %}{% endfor %}
-    {% if not doi_url(r) and r.urls %}<a href="{{ r.urls[0] }}">URL</a>{% endif %}
+    {% if doi_url(r) %}<a href="{{ doi_url(r) }}" aria-label="DOI: {{ ttl }}">DOI</a>{% endif %}
+    {% if arxiv_url(r) %}<a href="{{ arxiv_url(r) }}" aria-label="arXiv: {{ ttl }}">arXiv</a>{% endif %}
+    {% for v in r.versions or [] %}{% if v.identifiers and v.identifiers.arxiv and v.identifiers.arxiv != (r.identifiers or {}).arxiv %}<a href="https://arxiv.org/abs/{{ v.identifiers.arxiv }}" aria-label="{{ label('preprint') }}: {{ ttl }}">{{ label('preprint') }}</a>{% elif v.identifiers and v.identifiers.doi %}<a href="https://doi.org/{{ v.identifiers.doi }}" aria-label="{{ label('preprint') }}: {{ ttl }}">{{ label('preprint') }}</a>{% endif %}{% endfor %}
+    {% if not doi_url(r) and r.urls %}<a href="{{ r.urls[0] }}" aria-label="URL: {{ ttl }}">URL</a>{% endif %}
     {% if r.flags and r.flags.open_access %}<span class="tag">OA</span>{% endif %}
   </span>
 </li>
@@ -41,13 +42,24 @@
 </li>
 {% endmacro %}
 
-{% macro figure(th, link=None) %}
+{% macro figure(th, link=None, loading='lazy') %}
 {% set ex = th.extra or {} %}
 <figure class="research-figure">
-  {% if link %}<a href="{{ link }}">{% endif %}<img src="{{ asset }}assets/{{ ex.image }}" alt="{{ t(ex.image_alt) if ex.image_alt is mapping else (ex.image_alt or t(th.title)) }}" loading="lazy">{% if link %}</a>{% endif %}
+  {% if link %}<a href="{{ link }}">{% endif %}{{ img(th, '(max-width: 760px) calc(100vw - 40px), 720px', loading) }}{% if link %}</a>{% endif %}
   {% if ex.credit %}<figcaption>{{ credit(ex) }}</figcaption>{% endif %}
 </figure>
 {% endmacro %}
+
+{# A figure image with its smaller copies (srcset) and intrinsic size.
+   loading: 'lazy', 'eager', or 'high' (the page's main image: fetched first). #}
+{% macro img(th, sizes, loading='lazy') -%}
+{%- set ex = th.extra or {} -%}
+{%- set v = images.get(ex.image) -%}
+<img src="{{ asset }}assets/{{ ex.image }}"
+{%- if v and v.srcset %} srcset="{% for w, p in v.srcset %}{{ asset }}assets/{{ p }} {{ w }}w, {% endfor %}{{ asset }}assets/{{ ex.image }} {{ v.width }}w" sizes="{{ sizes }}"{% endif %}
+{%- if v %} width="{{ v.width }}" height="{{ v.height }}"{% endif %} alt="{{ t(ex.image_alt) if ex.image_alt is mapping else (ex.image_alt or t(th.title)) }}"
+{%- if loading == 'high' %} fetchpriority="high"{% elif loading == 'lazy' %} loading="lazy"{% endif %}>
+{%- endmacro %}
 
 {# Source of a figure: author, journal, figure number, adaptation, license, link to the original. #}
 {% macro credit(ex) -%}

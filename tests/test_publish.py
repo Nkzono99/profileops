@@ -302,3 +302,36 @@ def test_theme_favicon_swaps_with_color_scheme(ws):
     assert '"favicon-dark.svg"' in home and '"favicon-light.svg"' in home
     ja = (site / "ja" / "index.html").read_text(encoding="utf-8")
     assert '"../favicon-dark.svg"' in ja
+
+
+def test_figure_copies_for_srcset_and_link_names(ws):
+    from PIL import Image
+
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    base = {"visibility": "public", "verification": "verified", "origin": {"*": "manual"}}
+    for rid, size in (("theme-a", (1200, 900)), ("theme-b", (400, 300))):
+        reg.put({"id": rid, "kind": "theme", "title": {"en": rid},
+                 "extra": {"image": f"research/{rid}.png"}, **base})
+        (ws.root / "assets" / "research").mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", size, (20, 40, 60)).save(ws.root / "assets" / "research" / f"{rid}.png")
+    reg.save()
+    res = pipeline.build(ws)
+    assert not res.leaks
+    site = res.out / "site"
+    for w in (480, 960):
+        with Image.open(site / "assets" / "research" / f"theme-a-{w}.webp") as im:
+            assert im.width == w
+    assert not list((site / "assets" / "research").glob("theme-b-*.webp"))  # already small
+    assert not list((ws.root / "assets").rglob("*.webp"))  # the workspace is not touched
+    home = (site / "index.html").read_text(encoding="utf-8")
+    first = home.split('class="highlight-media"', 1)[1].split(">", 2)[1]
+    assert 'assets/research/theme-a-480.webp 480w' in first and 'width="1200" height="900"' in first
+    assert 'fetchpriority="high"' in first and 'loading="lazy"' not in first
+    ja = (site / "ja" / "research.html").read_text(encoding="utf-8")
+    assert "../assets/research/theme-a-960.webp 960w" in ja
+    pubs = (site / "publications.html").read_text(encoding="utf-8")
+    assert 'aria-label="DOI: ' in pubs
+    first_build = {p: p.read_bytes() for p in (site / "assets").rglob("*.webp")}
+    pipeline.build(ws)
+    assert {p: p.read_bytes() for p in (site / "assets").rglob("*.webp")} == first_build

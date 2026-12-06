@@ -20,6 +20,7 @@ from markupsafe import Markup
 
 from ..core import model, normalize
 from ..core.match import is_preprint
+from . import images as imagesmod
 from . import news as newsmod
 from . import seo
 
@@ -422,6 +423,10 @@ class SiteBuilder:
         icons = {name: (static / name).is_file() if static is not None else False
                  for name in ("favicon.svg", "favicon-light.svg", "favicon-dark.svg",
                               "favicon.ico", "apple-touch-icon.png")}
+        # Smaller copies of the figures for srcset (written into out/assets/).
+        figures = [(r.get("extra") or {}).get("image") for r in self.by_kind("theme")]
+        images = imagesmod.variants(assets if assets is not None and assets.is_dir() else None, out,
+                                    [f for f in figures if f])
         for lang in self.langs:
             base = out if lang == self.default_lang else out / lang
             base.mkdir(parents=True, exist_ok=True)
@@ -430,7 +435,7 @@ class SiteBuilder:
                 "data": self.data, "profile": self.data.get("profile") or {},
                 "site": self.data.get("site") or {}, "pages": self.pages, "sec": secs,
                 "asset": "" if lang == self.default_lang else "../",
-                "icons": icons,
+                "icons": icons, "images": images,
                 **self.ctx_helpers(lang),
             }
             contexts[lang] = ctx
