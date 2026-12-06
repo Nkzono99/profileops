@@ -1,0 +1,36 @@
+# profileops data workspace configuration.
+# Defaults live in profileops/core/config.py; only override what you need.
+
+researcher:
+  name: {en: "", ja: ""}
+  orcid: ""                    # 0000-0000-0000-0000
+  researchmap_permalink: ""    # https://researchmap.jp/<permalink>
+  github: ""
+  name_variants: []            # author-name spellings to highlight, e.g. ["T. Kenkyu", "研究 太郎"]
+
+site:
+  base_url: ""                 # e.g. https://<name>.github.io/
+  title: {en: "", ja: ""}
+  langs: [en, ja]
+  default_lang: en
+
+sources:
+  researchmap:
+    enabled: false             # the Web API needs approval; import the JSON export instead
+    permalink: ""
+    complete: true             # an export file lists everything: enables deletion candidates
+  orcid:
+    enabled: false
+  crossref:
+    enabled: false
+  openalex:
+    enabled: false
+  github:
+    enabled: false
+    user: ""
+    repos: []                  # allowlist of repository names to list as software
+    topic: profileops          # or tag repositories with this topic
+
+publish:
+  metrics: false
+  require_verified: false

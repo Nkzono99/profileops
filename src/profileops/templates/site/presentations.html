@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ label('presentations') }}</h1>
+{% if not (sec.invited or sec.talks) %}<p>{{ label('no_items') }}</p>{% endif %}
+{% if sec.invited %}
+<section>
+  <h2>{{ label('invited_talks') }}</h2>
+  <ol class="list">{% for r in sec.invited %}{{ m.talk(r) }}{% endfor %}</ol>
+</section>
+{% endif %}
+{% if sec.talks %}
+<section>
+  <h2>{{ label('talks') }}</h2>
+  {% for y, items in by_year(sec.talks) %}
+  <h3 class="year">{{ y }}</h3>
+  <ol class="list">{% for r in items %}{{ m.talk(r) }}{% endfor %}</ol>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

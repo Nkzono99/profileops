@@ -1,0 +1,111 @@
+"""Public filter, site build, determinism, leak check, exports, CLI."""
+
+import json
+
+from conftest import EXPORT, by_ref, import_file, registry
+from typer.testing import CliRunner
+
+from profileops.cli import app
+from profileops.core import pipeline
+from profileops.exporters import formats, public
+
+PRIVATE_TEXTS = ["Confidential manuscript about unannounced results",
+                 "Members-only seminar on internal plans",
+                 "Future talk that has not happened",
+                 "secret-private@example.invalid",
+                 "4290000"]  # grant amount is not allowlisted
+
+
+def all_output(root):
+    return "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in root.rglob("*") if p.is_file()
+                     and p.suffix in (".html", ".json", ".bib", ".csv", ".jsonl"))
+
+
+def test_public_dataset_allowlist(ws):
+    import_file(ws, EXPORT)
+    data = public.build_dataset(ws, registry(ws))
+    ids = {r["id"] for r in data["records"]}
+    reg = registry(ws)
+    assert by_ref(reg, "published_papers/1004")["id"] not in ids  # closed
+    assert by_ref(reg, "presentations/3003")["id"] not in ids  # planned
+    assert by_ref(reg, "misc/2001")["id"] not in ids  # superseded preprint shown as a version
+    paper = next(r for r in data["records"] if r["id"] == by_ref(reg, "published_papers/1001")["id"])
+    assert paper["versions"][0]["identifiers"]["arxiv"] == "2301.00001"
+    for r in data["records"]:
+        assert set(r) <= set(public.RECORD_FIELDS) | {"identifiers", "flags", "extra", "relations", "versions"}
+        assert "researchmap" not in r.get("identifiers", {})
+    assert "erad" not in json.dumps(data)
+
+
+def test_build_contains_no_private_data_and_is_deterministic(ws):
+    import_file(ws, EXPORT)
+    res = pipeline.build(ws)
+    assert not res.leaks
+    text = all_output(res.out)
+    for s in PRIVATE_TEXTS:
+        assert s not in text, s
+    assert "Surface charging of lunar craters under solar wind" in text
+    assert (res.out / "site" / "ja" / "index.html").exists()
+    first = {p: p.read_bytes() for p in res.out.rglob("*") if p.is_file()}
+    pipeline.build(ws)
+    second = {p: p.read_bytes() for p in res.out.rglob("*") if p.is_file()}
+    assert first == second
+
+
+def test_leak_check_catches_injected_text(ws):
+    import_file(ws, EXPORT)
+    res = pipeline.build(ws)
+    page = res.out / "site" / "news.html"
+    page.write_text(page.read_text(encoding="utf-8") + "Confidential manuscript about unannounced results",
+                    encoding="utf-8")
+    reg = registry(ws)
+    leaks = public.check_leaks(res.out, public.private_strings(ws, reg, public.build_dataset(ws, reg)))
+    assert leaks and "news.html" in leaks[0]
+
+
+def test_accepted_paper_published_only_when_allowed(ws):
+    from profileops.core.storage import write_yaml
+
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    rec = by_ref(reg, "published_papers/1002")
+    rec["status"] = "submitted"
+    write_yaml(reg.paths[rec["id"]], rec)
+    data = public.build_dataset(ws, registry(ws))
+    assert rec["id"] not in {r["id"] for r in data["records"]}
+
+
+def test_bibtex_and_researchmap_export(ws):
+    import_file(ws, EXPORT)
+    data = public.build_dataset(ws, registry(ws))
+    bib = formats.to_bibtex(data)
+    assert "@article{kenkyu2023surface," in bib
+    assert "doi = {10.1234/jfg.2023.0001}" in bib and "pages = {100--112}" in bib
+    assert formats._bib_escape("50% & {x}_y") == "50\\% \\& \\{x\\}\\_y"
+    # everything public already comes from researchmap -> nothing to import
+    reg = registry(ws)
+    rm_ids = {rid for rid, r in reg.records.items() if any(s["source"] == "researchmap" for s in r["sources"])}
+    assert formats.researchmap_import_lines(data, rm_ids) == []
+    lines = formats.researchmap_import_lines(data, set())
+    first = json.loads(lines[0])
+    assert first["priority"] == "similar_data" and "insert" in first
+
+
+def test_cli_end_to_end(tmp_path, monkeypatch):
+    runner = CliRunner()
+    root = tmp_path / "w"
+    assert runner.invoke(app, ["init", str(root)]).exit_code == 0
+    assert (root / ".github/workflows/profileops.yml").exists()
+    r = runner.invoke(app, ["import", "researchmap", str(EXPORT), "-C", str(root)])
+    assert r.exit_code == 0 and "16 created" in r.output
+    assert runner.invoke(app, ["validate", "-C", str(root)]).exit_code == 0
+    r = runner.invoke(app, ["status", "--json", "-C", str(root)])
+    assert json.loads(r.output)["public_records"] == 13
+    r = runner.invoke(app, ["new", "news", "--en", "Our paper was accepted", "--date", "2026-11-30",
+                            "--public", "-C", str(root)])
+    assert r.exit_code == 0
+    r = runner.invoke(app, ["build", "-C", str(root)])
+    assert r.exit_code == 0 and "leak check: ok" in r.output
+    assert "Our paper was accepted" in (root / "build/site/news.html").read_text(encoding="utf-8")
+    r = runner.invoke(app, ["export", "bibtex", "-C", str(root)])
+    assert "@article" in r.output

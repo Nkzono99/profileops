@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ label('news') }}</h1>
+{% if sec.news %}
+<ul class="news-full">
+{% for n in sec.news %}
+  <li id="{{ n.id }}">
+    <time>{{ n.date }}</time>
+    <div>
+      <strong>{{ t(n.title) }}</strong>
+      {% if n.abstract %}{{ n.abstract[lang] | default(t(n.abstract)) | textblock }}{% endif %}
+      {% for u in n.urls or [] %}<a href="{{ u }}">{{ u }}</a>{% endfor %}
+    </div>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p>{{ label('no_items') }}</p>
+{% endif %}
+{% endblock %}

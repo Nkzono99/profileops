@@ -1,0 +1,276 @@
+"""Static personal website and CV, generated only from the public dataset.
+
+The display layer is deliberately thin and replaceable (spec 9): it consumes
+``public.json`` and nothing else, so a different generator (Astro etc.) can be
+used later on the same data.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import shutil
+import subprocess
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
+
+from ..core import model, normalize
+
+LABELS: dict[str, dict[str, str]] = {
+    "home": {"en": "Home", "ja": "ホーム"},
+    "research": {"en": "Research", "ja": "研究"},
+    "publications": {"en": "Publications", "ja": "論文・業績"},
+    "presentations": {"en": "Presentations", "ja": "学会発表"},
+    "software": {"en": "Software", "ja": "ソフトウェア"},
+    "cv": {"en": "CV", "ja": "経歴"},
+    "news": {"en": "News", "ja": "お知らせ"},
+    "contact": {"en": "Contact", "ja": "連絡先"},
+    "selected": {"en": "Selected publications", "ja": "主要業績"},
+    "recent_news": {"en": "Recent news", "ja": "最近のお知らせ"},
+    "journal_articles": {"en": "Peer-reviewed articles", "ja": "査読付き論文"},
+    "other_publications": {"en": "Other publications", "ja": "その他の論文・記事"},
+    "preprints": {"en": "Preprints", "ja": "プレプリント"},
+    "books": {"en": "Books", "ja": "書籍"},
+    "theses": {"en": "Theses", "ja": "学位論文"},
+    "invited_talks": {"en": "Invited talks", "ja": "招待講演"},
+    "talks": {"en": "Talks and posters", "ja": "口頭・ポスター発表"},
+    "education": {"en": "Education", "ja": "学歴"},
+    "experience": {"en": "Professional experience", "ja": "職歴"},
+    "grants": {"en": "Research funding", "ja": "研究資金"},
+    "awards": {"en": "Awards", "ja": "受賞"},
+    "committees": {"en": "Committees and service", "ja": "委員歴"},
+    "teaching": {"en": "Teaching", "ja": "担当授業"},
+    "memberships": {"en": "Memberships", "ja": "所属学協会"},
+    "degrees": {"en": "Degrees", "ja": "学位"},
+    "keywords": {"en": "Keywords", "ja": "研究キーワード"},
+    "areas": {"en": "Research areas", "ja": "研究分野"},
+    "updated": {"en": "Last updated", "ja": "最終更新"},
+    "present": {"en": "present", "ja": "現在"},
+    "in_press": {"en": "in press", "ja": "印刷中"},
+    "invited": {"en": "invited", "ja": "招待"},
+    "refereed": {"en": "refereed", "ja": "査読有"},
+    "preprint": {"en": "preprint", "ja": "プレプリント"},
+    "print": {"en": "Print / save as PDF", "ja": "印刷・PDF保存"},
+    "all_publications": {"en": "All publications", "ja": "すべての業績"},
+    "projects": {"en": "Research themes", "ja": "研究テーマ"},
+    "related": {"en": "Related publications", "ja": "関連業績"},
+    "links": {"en": "Links", "ja": "リンク"},
+    "email": {"en": "Email", "ja": "メール"},
+    "address": {"en": "Address", "ja": "所在地"},
+    "data": {"en": "Data", "ja": "データ"},
+    "role_principal_investigator": {"en": "Principal investigator", "ja": "研究代表者"},
+    "role_coinvestigator_use_grants": {"en": "Co-investigator", "ja": "研究分担者"},
+    "role_coinvestigator_not_use_grants": {"en": "Co-investigator", "ja": "研究分担者"},
+    "role_coinvestigator": {"en": "Co-investigator", "ja": "研究分担者"},
+    "role_partner": {"en": "Collaborator", "ja": "連携研究者"},
+    "role_research_collaborator": {"en": "Collaborator", "ja": "研究協力者"},
+    "no_items": {"en": "Nothing to show yet.", "ja": "まだ掲載できる項目はありません。"},
+}
+
+PAGE_FILES = {
+    "home": "index.html", "research": "research.html", "publications": "publications.html",
+    "presentations": "presentations.html", "software": "software.html", "cv": "cv.html",
+    "news": "news.html", "contact": "contact.html",
+}
+
+
+def _template_dir() -> Path:
+    return Path(str(resources.files("profileops") / "templates" / "site"))
+
+
+def _text_html(value: Any) -> Markup:
+    """Render plain/limited-HTML text safely: paragraphs and line breaks only."""
+    s = str(value or "")
+    s = re.sub(r"(?i)<br\s*/?>", "\n", s)
+    s = re.sub(r"(?i)</p\s*>", "\n\n", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = html.unescape(s)
+    paras = [p.strip() for p in re.split(r"\n\s*\n", s) if p.strip()]
+    return Markup("".join(
+        "<p>" + "<br>".join(html.escape(line) for line in p.splitlines()) + "</p>" for p in paras))
+
+
+class SiteBuilder:
+    def __init__(self, dataset: dict[str, Any], cfg: dict[str, Any]):
+        self.data = dataset
+        self.cfg = cfg
+        site = cfg["site"]
+        self.langs = [lang for lang in site.get("langs") or ["en"] if lang in ("en", "ja")] or ["en"]
+        self.default_lang = site.get("default_lang") if site.get("default_lang") in self.langs else self.langs[0]
+        self.pages = [p for p in site.get("pages") or PAGE_FILES if p in PAGE_FILES]
+        variants = set(cfg["researcher"].get("name_variants") or [])
+        for v in ((dataset.get("profile") or {}).get("name") or {}).values():
+            variants.add(v)
+        for v in (cfg["researcher"].get("name") or {}).values():
+            if v:
+                variants.add(v)
+        self.self_keys = {normalize.name_key(v) for v in variants if v}
+        self.env = Environment(loader=FileSystemLoader(str(_template_dir())),
+                               autoescape=select_autoescape(["html"]), trim_blocks=True,
+                               lstrip_blocks=True, keep_trailing_newline=True)
+        self.env.filters["textblock"] = _text_html
+
+    # ------------------------------------------------------------------ helpers
+    def by_kind(self, *kinds: str) -> list[dict[str, Any]]:
+        return [r for r in self.data["records"] if r["kind"] in kinds]
+
+    def ctx_helpers(self, lang: str) -> dict[str, Any]:
+        def t(v: Any) -> str:
+            return model.text(v, lang)
+
+        def label(key: str) -> str:
+            return LABELS.get(key, {}).get(lang) or LABELS.get(key, {}).get("en") or key
+
+        def authors(rec: dict[str, Any]) -> Markup:
+            names = model.authors_list(rec, lang)
+            parts = []
+            for n in names:
+                esc = html.escape(n)
+                parts.append(f"<span class=\"me\">{esc}</span>" if normalize.name_key(n) in self.self_keys else esc)
+            sep = "、" if lang == "ja" and any(ord(c) > 0x3000 for n in names for c in n) else ", "
+            return Markup(sep.join(parts))
+
+        def period(rec: dict[str, Any]) -> str:
+            d, e = rec.get("date"), rec.get("end_date")
+            fmt = (lambda x: str(x).replace("-", "/")[:7]) if lang == "ja" else (lambda x: str(x)[:7])
+            if d and e:
+                return f"{fmt(d)} – {fmt(e)}"
+            if d and rec["kind"] in ("experience", "education", "grant", "committee", "membership", "teaching"):
+                return f"{fmt(d)} – {label('present')}"
+            return fmt(d) if d else ""
+
+        def cite(rec: dict[str, Any]) -> Markup:
+            bits = []
+            venue = t(rec.get("venue"))
+            if venue:
+                bits.append(f"<em>{html.escape(venue)}</em>")
+            vol = rec.get("volume")
+            iss = rec.get("issue")
+            if vol:
+                bits.append(html.escape(f"{vol}({iss})" if iss else str(vol)))
+            if rec.get("pages"):
+                bits.append(html.escape(str(rec["pages"])))
+            if rec.get("date"):
+                bits.append(html.escape(str(rec["date"])[:4]))
+            if rec.get("status") == "accepted":
+                bits.append(label("in_press"))
+            return Markup(", ".join(bits))
+
+        def doi_url(rec: dict[str, Any]) -> str | None:
+            d = (rec.get("identifiers") or {}).get("doi")
+            return f"https://doi.org/{d}" if d else None
+
+        def arxiv_url(rec: dict[str, Any]) -> str | None:
+            a = (rec.get("identifiers") or {}).get("arxiv")
+            return f"https://arxiv.org/abs/{a}" if a else None
+
+        def page_url(page: str, target_lang: str | None = None) -> str:
+            tl = target_lang or lang
+            prefix = "" if tl == self.default_lang else f"{tl}/"
+            depth = "" if lang == self.default_lang else "../"
+            f = PAGE_FILES[page]
+            return f"{depth}{prefix}{f}".replace("index.html", "") or "./"
+
+        def by_year(recs: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, Any]]]]:
+            groups: dict[str, list[dict[str, Any]]] = {}
+            for r in recs:
+                groups.setdefault(str(r.get("date") or "")[:4] or "—", []).append(r)
+            return sorted(groups.items(), key=lambda kv: kv[0], reverse=True)
+
+        def role(code: str) -> str:
+            key = f"role_{code}"
+            return label(key) if key in LABELS else str(code).replace("_", " ")
+
+        return {"t": t, "label": label, "role": role, "authors": authors, "period": period, "cite": cite,
+                "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year}
+
+    def sections(self) -> dict[str, Any]:
+        pubs = self.by_kind("publication")
+        return {
+            "journal": [r for r in pubs if (r.get("flags") or {}).get("refereed") and r.get("subtype") not in ("preprint",) and not str(r.get("subtype", "")).startswith("thesis")],
+            "other_pubs": [r for r in pubs if not (r.get("flags") or {}).get("refereed") and r.get("subtype") not in ("preprint",) and not str(r.get("subtype", "")).startswith("thesis")] + self.by_kind("misc"),
+            "preprints": [r for r in pubs if r.get("subtype") == "preprint"],
+            "theses": [r for r in pubs if str(r.get("subtype", "")).startswith("thesis")],
+            "books": self.by_kind("book"),
+            "invited": [r for r in self.by_kind("presentation") if (r.get("flags") or {}).get("invited")],
+            "talks": [r for r in self.by_kind("presentation") if not (r.get("flags") or {}).get("invited")],
+            "software": self.by_kind("software"),
+            "themes": sorted(self.by_kind("theme"), key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
+            "news": self.by_kind("news"),
+            "education": self.by_kind("education"),
+            "experience": self.by_kind("experience"),
+            "grants": self.by_kind("grant"),
+            "awards": self.by_kind("award"),
+            "committees": self.by_kind("committee"),
+            "teaching": self.by_kind("teaching"),
+            "memberships": self.by_kind("membership"),
+            "keywords": self.by_kind("keyword"),
+            "areas": self.by_kind("research_area"),
+            "selected": [r for r in pubs + self.by_kind("book") if (r.get("flags") or {}).get("major")][:8]
+                        or [r for r in pubs if (r.get("flags") or {}).get("refereed")][:5],
+            "records_by_id": {r["id"]: r for r in self.data["records"]},
+        }
+
+    # ------------------------------------------------------------------ build
+    def build(self, out: Path) -> list[Path]:
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        written = []
+        secs = self.sections()
+        for lang in self.langs:
+            base = out if lang == self.default_lang else out / lang
+            base.mkdir(parents=True, exist_ok=True)
+            ctx = {
+                "lang": lang, "langs": self.langs, "default_lang": self.default_lang,
+                "data": self.data, "profile": self.data.get("profile") or {},
+                "site": self.data.get("site") or {}, "pages": self.pages, "sec": secs,
+                "asset": "" if lang == self.default_lang else "../",
+                **self.ctx_helpers(lang),
+            }
+            for page in self.pages:
+                tpl = self.env.get_template(f"{page}.html")
+                path = base / PAGE_FILES[page]
+                path.write_text(tpl.render(page=page, **ctx), encoding="utf-8", newline="\n")
+                written.append(path)
+        shutil.copyfile(_template_dir() / "style.css", out / "style.css")
+        (out / ".nojekyll").write_text("", encoding="utf-8")
+        written.append(out / "style.css")
+        return written
+
+
+def find_browser() -> str | None:
+    import os
+
+    env = os.environ.get("PROFILEOPS_BROWSER")
+    if env:
+        return env
+    for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "msedge"):
+        p = shutil.which(name)
+        if p:
+            return p
+    for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
+        if Path(p).exists():
+            return p
+    return None
+
+
+def html_to_pdf(src: Path, dst: Path) -> bool:
+    browser = find_browser()
+    if not browser:
+        return False
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+           f"--print-to-pdf={dst.resolve()}", src.resolve().as_uri()]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return dst.exists()

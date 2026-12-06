@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Nkzono99/profileops/agents/candidate.schema.json",
+  "title": "profileops candidate submission",
+  "type": "object",
+  "required": ["candidates"],
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "data"],
+        "properties": {
+          "kind": {
+            "enum": ["publication", "misc", "book", "presentation", "grant", "award", "experience",
+                     "education", "committee", "teaching", "membership", "work", "dataset", "software",
+                     "contribution", "outreach", "media", "patent", "keyword", "research_area",
+                     "theme", "news", "other"]
+          },
+          "ref": {"type": "string", "description": "Stable reference of the external item (e.g. mail id)"},
+          "data": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {"$ref": "#/$defs/bilingual"},
+              "authors": {
+                "type": "object",
+                "properties": {"en": {"type": "array", "items": {"type": "string"}},
+                               "ja": {"type": "array", "items": {"type": "string"}}},
+                "additionalProperties": false
+              },
+              "subtype": {"type": "string"},
+              "status": {"type": "string"},
+              "date": {"type": "string", "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"},
+              "end_date": {"type": "string", "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"},
+              "venue": {"$ref": "#/$defs/bilingual"},
+              "publisher": {"$ref": "#/$defs/bilingual"},
+              "location": {"$ref": "#/$defs/bilingual"},
+              "abstract": {"$ref": "#/$defs/bilingual"},
+              "volume": {"type": "string"},
+              "issue": {"type": "string"},
+              "pages": {"type": "string"},
+              "identifiers": {"type": "object", "additionalProperties": {"type": "string"}},
+              "urls": {"type": "array", "items": {"type": "string"}},
+              "flags": {"type": "object", "additionalProperties": {"type": "boolean"}},
+              "extra": {"type": "object"}
+            }
+          },
+          "evidence": {"type": "object", "description": "Kept in the inbox only; never published"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "bilingual": {
+      "type": "object",
+      "properties": {"en": {"type": "string"}, "ja": {"type": "string"}},
+      "additionalProperties": false,
+      "minProperties": 1
+    }
+  }
+}

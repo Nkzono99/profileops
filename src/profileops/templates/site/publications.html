@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ label('publications') }}</h1>
+{% if not (sec.journal or sec.other_pubs or sec.preprints or sec.books or sec.theses) %}<p>{{ label('no_items') }}</p>{% endif %}
+{% if sec.journal %}
+<section>
+  <h2>{{ label('journal_articles') }}</h2>
+  {% for y, items in by_year(sec.journal) %}
+  <h3 class="year">{{ y }}</h3>
+  <ol class="list">{% for r in items %}{{ m.pub(r) }}{% endfor %}</ol>
+  {% endfor %}
+</section>
+{% endif %}
+{{ m.publist(sec.preprints, label('preprints')) }}
+{{ m.publist(sec.books, label('books')) }}
+{{ m.publist(sec.other_pubs, label('other_publications')) }}
+{{ m.publist(sec.theses, label('theses')) }}
+{% endblock %}

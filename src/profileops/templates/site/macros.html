@@ -1,0 +1,60 @@
+{% macro pub(r) %}
+<li class="item" id="{{ r.id }}">
+  <span class="title">{{ t(r.title) }}</span>
+  {% if r.authors %}<span class="authors">{{ authors(r) }}</span>{% endif %}
+  <span class="cite">{{ cite(r) }}</span>
+  <span class="links">
+    {% if doi_url(r) %}<a href="{{ doi_url(r) }}">DOI</a>{% endif %}
+    {% if arxiv_url(r) %}<a href="{{ arxiv_url(r) }}">arXiv</a>{% endif %}
+    {% for v in r.versions or [] %}{% if v.identifiers and v.identifiers.arxiv and v.identifiers.arxiv != (r.identifiers or {}).arxiv %}<a href="https://arxiv.org/abs/{{ v.identifiers.arxiv }}">{{ label('preprint') }}</a>{% elif v.identifiers and v.identifiers.doi %}<a href="https://doi.org/{{ v.identifiers.doi }}">{{ label('preprint') }}</a>{% endif %}{% endfor %}
+    {% if not doi_url(r) and r.urls %}<a href="{{ r.urls[0] }}">URL</a>{% endif %}
+    {% if r.flags and r.flags.open_access %}<span class="tag">OA</span>{% endif %}
+  </span>
+</li>
+{% endmacro %}
+
+{% macro talk(r) %}
+<li class="item" id="{{ r.id }}">
+  <span class="title">{{ t(r.title) }}</span>
+  {% if r.authors %}<span class="authors">{{ authors(r) }}</span>{% endif %}
+  <span class="cite">{% if r.venue %}<em>{{ t(r.venue) }}</em>{% endif %}{% if r.location %}, {{ t(r.location) }}{% endif %}{% if r.date %}, {{ r.date }}{% endif %}
+  {% if r.flags and r.flags.invited %}<span class="tag">{{ label('invited') }}</span>{% endif %}
+  {% if r.subtype == 'poster' %}<span class="tag">poster</span>{% endif %}</span>
+</li>
+{% endmacro %}
+
+{% macro entry(r) %}
+<li class="cv-entry" id="{{ r.id }}">
+  <span class="when">{{ period(r) }}</span>
+  <span class="what">
+    <span class="title">{{ t(r.title) }}</span>
+    {% set ex = r.extra or {} %}
+    {% set subs = [] %}
+    {% for k in ['section', 'job', 'department', 'course', 'system_name', 'category', 'association'] %}{% if ex[k] %}{% set _ = subs.append(t(ex[k]) if ex[k] is mapping else ex[k]) %}{% endif %}{% endfor %}
+    {% if r.venue and t(r.venue) not in subs %}{% set _ = subs.append(t(r.venue)) %}{% endif %}
+    {% if subs %}<span class="sub">{{ subs | join(' · ') }}</span>{% endif %}
+    {% set meta = [] %}
+    {% if ex.role %}{% set _ = meta.append(role(ex.role)) %}{% endif %}
+    {% if r.identifiers and r.identifiers.grant_number %}{% set _ = meta.append(r.identifiers.grant_number) %}{% endif %}
+    {% if meta %}<span class="sub">{{ meta | join(' · ') }}</span>{% endif %}
+  </span>
+</li>
+{% endmacro %}
+
+{% macro publist(items, heading) %}
+{% if items %}
+<section>
+  <h2>{{ heading }}</h2>
+  <ol class="list">{% for r in items %}{{ pub(r) }}{% endfor %}</ol>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro cvlist(items, heading) %}
+{% if items %}
+<section>
+  <h2>{{ heading }}</h2>
+  <ul class="cv-list">{% for r in items %}{{ entry(r) }}{% endfor %}</ul>
+</section>
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,61 @@
+name: profileops
+
+on:
+  schedule:
+    - cron: "17 21 * * *"   # daily, 06:17 JST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["registry/**", "profileops.yaml"]
+
+concurrency:
+  group: profileops
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  PROFILEOPS: uvx --from git+https://github.com/Nkzono99/profileops@main profileops
+  # Public site repository (owner/name). Leave empty to skip deployment.
+  SITE_REPO: ""
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Fetch, reconcile, build
+        id: run
+        run: $PROFILEOPS run --ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # Commit whatever was reconciled even if one source failed (partial failure is reported).
+      - name: Commit registry changes
+        if: success() || failure()
+        run: |
+          git add -A registry inbox sync-state journal
+          if git diff --cached --quiet; then
+            echo "no registry changes"
+          else
+            git -c user.name="profileops-bot" -c user.email="github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore: profileops update"
+            git push
+          fi
+
+      # `run` deletes build/site when the leak check fails, so a leaking build is never deployed.
+      - name: Deploy public site
+        if: (success() || failure()) && env.SITE_REPO != '' && hashFiles('build/site/index.html') != ''
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.SITE_DEPLOY_KEY }}
+          external_repository: ${{ env.SITE_REPO }}
+          publish_branch: main
+          publish_dir: build/site
+          user_name: profileops-bot
+          user_email: github-actions[bot]@users.noreply.github.com
+          commit_message: "site: update"

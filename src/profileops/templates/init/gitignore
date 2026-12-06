@@ -1,0 +1,6 @@
+build/
+.cache/
+.profileops.lock
+*.tmp
+# Raw exports and mail may contain private data: keep them out of Git.
+imports/

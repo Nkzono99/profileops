@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ label('research') }}</h1>
+{% if sec.themes %}
+{% for th in sec.themes %}
+<section class="theme" id="{{ th.id }}">
+  <h2>{{ t(th.title) }}</h2>
+  {% if th.extra and th.extra.image %}<img class="theme-image" src="{{ th.extra.image }}" alt="">{% endif %}
+  {% if th.abstract %}{{ th.abstract[lang] | default(t(th.abstract)) | textblock }}{% endif %}
+  {% set related = (th.relations or []) | selectattr('type', 'equalto', 'related') | list %}
+  {% if related %}
+  <h3>{{ label('related') }}</h3>
+  <ol class="list">{% for rel in related %}{% if rel.id in sec.records_by_id %}{{ m.pub(sec.records_by_id[rel.id]) }}{% endif %}{% endfor %}</ol>
+  {% endif %}
+</section>
+{% endfor %}
+{% else %}
+<p>{{ label('no_items') }}</p>
+{% endif %}
+{% if sec.areas %}
+<section>
+  <h2>{{ label('areas') }}</h2>
+  <p class="chips">{% for a in sec.areas %}<span class="chip">{{ t(a.title) }}</span>{% endfor %}</p>
+</section>
+{% endif %}
+{% if sec.keywords %}
+<section>
+  <h2>{{ label('keywords') }}</h2>
+  <p class="chips">{% for k in sec.keywords %}<span class="chip">{{ t(k.title) }}</span>{% endfor %}</p>
+</section>
+{% endif %}
+{% endblock %}

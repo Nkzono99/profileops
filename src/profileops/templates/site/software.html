@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<h1>{{ label('software') }}</h1>
+{% if sec.software %}
+<ul class="cards">
+{% for r in sec.software | sort(attribute='id') %}
+  <li class="card" id="{{ r.id }}">
+    <h2><a href="{{ (r.urls or ['#'])[0] }}">{{ t(r.title) }}</a></h2>
+    {% if r.abstract %}<p>{{ t(r.abstract) }}</p>{% endif %}
+    <p class="meta">
+      {% set ex = r.extra or {} %}
+      {% if ex.language %}<span class="tag">{{ ex.language }}</span>{% endif %}
+      {% if ex.license %}<span class="tag">{{ ex.license }}</span>{% endif %}
+      {% if ex.latest_release %}<span class="tag">{{ ex.latest_release }}</span>{% endif %}
+      {% if doi_url(r) %}<a href="{{ doi_url(r) }}">DOI</a>{% endif %}
+    </p>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p>{{ label('no_items') }}</p>
+{% endif %}
+{% endblock %}

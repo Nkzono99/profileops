@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% set name = t(profile.name) or t(site.title) %}
+<title>{% if page != "home" %}{{ label(page) }} | {% endif %}{{ t(site.title) or name }}</title>
+<meta name="description" content="{{ name }}{% if profile.affiliations %} — {{ t(profile.affiliations[0].organization) }}{% endif %}">
+{% if site.base_url %}<link rel="canonical" href="{{ site.base_url.rstrip('/') }}/{% if lang != default_lang %}{{ lang }}/{% endif %}{{ '' if page == 'home' else page ~ '.html' }}">{% endif %}
+{% for l in langs %}{% if l != lang %}<link rel="alternate" hreflang="{{ l }}" href="{{ page_url(page, l) }}">{% endif %}{% endfor %}
+
+<link rel="stylesheet" href="{{ asset }}style.css">
+</head>
+<body class="page-{{ page }}">
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="{{ page_url('home') }}">{{ name }}</a>
+    <nav>
+      {% for p in pages %}<a href="{{ page_url(p) }}"{% if p == page %} aria-current="page"{% endif %}>{{ label(p) }}</a>{% endfor %}
+      {% if langs|length > 1 %}<span class="lang">{% for l in langs %}{% if l == lang %}<b>{{ l|upper }}</b>{% else %}<a href="{{ page_url(page, l) }}" hreflang="{{ l }}">{{ l|upper }}</a>{% endif %}{% endfor %}</span>{% endif %}
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <span>© {{ name }}</span>
+    {% if data.updated %}<span>{{ label('updated') }}: {{ data.updated }}</span>{% endif %}
+    <span><a href="{{ asset }}data/public.json">{{ label('data') }}</a> · <a href="{{ asset }}data/publications.bib">BibTeX</a></span>
+  </div>
+</footer>
+</body>
+</html>

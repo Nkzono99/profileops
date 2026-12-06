@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<section class="hero">
+  {% if profile.image %}<img class="portrait" src="{{ profile.image }}" alt="{{ t(profile.name) }}">{% endif %}
+  <div>
+    <h1>{{ t(profile.name) }}</h1>
+    {% if lang == 'ja' and profile.name.en %}<p class="alt-name">{{ profile.name.en }}</p>{% elif lang == 'en' and profile.name and profile.name.ja %}<p class="alt-name">{{ profile.name.ja }}</p>{% endif %}
+    {% for a in profile.affiliations or [] %}
+    <p class="affiliation">{% if a.job %}{{ t(a.job) }}, {% endif %}{% if a.section %}{{ t(a.section) }}, {% endif %}{{ t(a.organization) }}</p>
+    {% endfor %}
+    {% if profile.identifiers %}
+    <p class="ids">
+      {% if profile.identifiers.orcid %}<a href="https://orcid.org/{{ profile.identifiers.orcid }}">ORCID</a>{% endif %}
+      {% if profile.identifiers.researchmap %}<a href="https://researchmap.jp/{{ profile.identifiers.researchmap }}">researchmap</a>{% endif %}
+      {% if profile.identifiers.google_scholar %}<a href="https://scholar.google.com/citations?user={{ profile.identifiers.google_scholar }}">Google Scholar</a>{% endif %}
+      {% if profile.identifiers.github %}<a href="https://github.com/{{ profile.identifiers.github }}">GitHub</a>{% endif %}
+    </p>
+    {% endif %}
+  </div>
+</section>
+
+{% if profile.bio %}<section class="bio">{{ profile.bio[lang] | default(t(profile.bio)) | textblock }}</section>{% endif %}
+
+{% if sec.keywords %}
+<section>
+  <h2>{{ label('keywords') }}</h2>
+  <p class="chips">{% for k in sec.keywords %}<span class="chip">{{ t(k.title) }}</span>{% endfor %}</p>
+</section>
+{% endif %}
+
+{% if sec.news %}
+<section>
+  <h2>{{ label('recent_news') }}</h2>
+  <ul class="news">{% for n in sec.news[:5] %}<li><time>{{ n.date }}</time> {{ t(n.title) }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if sec.selected %}
+<section>
+  <h2>{{ label('selected') }}</h2>
+  <ol class="list">{% for r in sec.selected %}{{ m.pub(r) }}{% endfor %}</ol>
+  <p><a href="{{ page_url('publications') }}">{{ label('all_publications') }} →</a></p>
+</section>
+{% endif %}
+{% endblock %}

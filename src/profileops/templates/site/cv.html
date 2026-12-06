@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block content %}
+<div class="cv">
+<div class="cv-head">
+  <div>
+    <h1>{{ t(profile.name) }}</h1>
+    {% for a in profile.affiliations or [] %}<p class="affiliation">{% if a.job %}{{ t(a.job) }}, {% endif %}{% if a.section %}{{ t(a.section) }}, {% endif %}{{ t(a.organization) }}</p>{% endfor %}
+    {% if profile.contact and profile.contact.email %}<p>{{ profile.contact.email }}</p>{% endif %}
+    {% if profile.identifiers and profile.identifiers.orcid %}<p>ORCID: {{ profile.identifiers.orcid }}</p>{% endif %}
+  </div>
+  <button class="no-print" onclick="window.print()">{{ label('print') }}</button>
+</div>
+
+{% if profile.degrees %}
+<section>
+  <h2>{{ label('degrees') }}</h2>
+  <ul class="cv-list">{% for d in profile.degrees %}<li class="cv-entry"><span class="when">{{ d.date or '' }}</span><span class="what"><span class="title">{{ t(d.degree) }}</span>{% if d.institution %}<span class="sub">{{ t(d.institution) }}</span>{% endif %}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{{ m.cvlist(sec.experience, label('experience')) }}
+{{ m.cvlist(sec.education, label('education')) }}
+{{ m.cvlist(sec.grants, label('grants')) }}
+{{ m.cvlist(sec.awards, label('awards')) }}
+{{ m.publist(sec.journal, label('journal_articles')) }}
+{{ m.publist(sec.preprints, label('preprints')) }}
+{{ m.publist(sec.books, label('books')) }}
+{% if sec.invited %}
+<section>
+  <h2>{{ label('invited_talks') }}</h2>
+  <ol class="list">{% for r in sec.invited %}{{ m.talk(r) }}{% endfor %}</ol>
+</section>
+{% endif %}
+{{ m.cvlist(sec.committees, label('committees')) }}
+{{ m.cvlist(sec.teaching, label('teaching')) }}
+{{ m.cvlist(sec.memberships, label('memberships')) }}
+</div>
+{% endblock %}
