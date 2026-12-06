@@ -7,6 +7,7 @@ work returned here is matched to the researcher by identifier (spec 8: "本人ID
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
@@ -86,6 +87,19 @@ def orcid_works(orcid_id: str, http) -> SourceResult:
     return result
 
 
+# Copernicus meeting abstracts (EGU, EPSC, EMS, ...) are registered as "posted content"
+# and appear as preprints in ORCID / Crossref / OpenAlex. They are conference abstracts.
+MEETING_ABSTRACT_DOI = re.compile(r"^10\.5194/(egusphere-)?(egu|epsc|ems|icg|iahs)\d", re.I)
+
+
+def _meeting_abstract(cand: Candidate) -> Candidate:
+    d = (cand.data.get("identifiers") or {}).get("doi") or ""
+    if MEETING_ABSTRACT_DOI.match(d):
+        cand.kind = "misc"
+        cand.data["subtype"] = "conference_abstract"
+    return cand
+
+
 def map_orcid_work(w: dict[str, Any]) -> Candidate | None:
     kind, subtype = ORCID_TYPES.get(w.get("type") or "", ("misc", None))
     title = _en(_v(w, "title", "title", "value"))
@@ -118,7 +132,7 @@ def map_orcid_work(w: dict[str, Any]) -> Candidate | None:
         "urls": [u] if (u := _v(w, "url", "value")) else [],
     }
     ref = f"doi:{ids['doi']}" if "doi" in ids else f"put:{put}"
-    return Candidate("orcid", ref, kind, data, evidence={"orcid_put_code": put})
+    return _meeting_abstract(Candidate("orcid", ref, kind, data, evidence={"orcid_put_code": put}))
 
 
 # --------------------------------------------------------------------------- Crossref
@@ -155,7 +169,7 @@ def map_crossref(item: dict[str, Any]) -> Candidate | None:
         "pages": item.get("page") or item.get("article-number"),
         "identifiers": {"doi": d},
     }
-    return Candidate("crossref", f"doi:{d}", kind, data)
+    return _meeting_abstract(Candidate("crossref", f"doi:{d}", kind, data))
 
 
 def crossref_by_orcid(orcid_id: str, http) -> list[Candidate]:
@@ -218,7 +232,7 @@ def map_openalex(w: dict[str, Any]) -> Candidate | None:
         "flags": {"open_access": True} if _v(w, "open_access", "is_oa") else None,
     }
     ref = f"doi:{ids['doi']}" if "doi" in ids else f"openalex:{oa}"
-    return Candidate("openalex", ref, kind, data)
+    return _meeting_abstract(Candidate("openalex", ref, kind, data))
 
 
 def openalex_works(orcid_id: str, http, with_metrics: bool = True) -> SourceResult:

@@ -138,9 +138,12 @@ class MatchIndex:
         if not tkeys:
             return []
         y = model.year(data)
+        groups = {kind_group(kind)}
+        if data.get("subtype") == "conference_abstract":
+            groups.add("presentation")  # an abstract of a talk already listed as a presentation
         out = []
         for rec in self.records.values():
-            if kind_group(rec["kind"]) != kind_group(kind):
+            if kind_group(rec["kind"]) not in groups:
                 continue
             ry = model.year(rec)
             if y and ry and abs(y - ry) > 1:

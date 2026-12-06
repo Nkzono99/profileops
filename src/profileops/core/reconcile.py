@@ -112,7 +112,11 @@ class Reconciler:
         if source is None:
             return 0
         fp = self.policy["field_priority"]
-        group = "bibliographic" if paths.top(path) in self.policy["bibliographic_fields"] else "default"
+        top = paths.top(path)
+        groups = dict(self.policy.get("field_groups") or {})
+        if self.policy.get("bibliographic_fields"):  # older configs
+            groups.setdefault("bibliographic", self.policy["bibliographic_fields"])
+        group = next((g for g, fields in groups.items() if top in fields), "default")
         table = fp.get(group) or fp.get("default") or {}
         return int(table.get(source, fp.get("default", {}).get(source, 10)))
 

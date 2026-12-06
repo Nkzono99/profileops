@@ -4,7 +4,7 @@ import json
 
 from conftest import EXPORT, by_ref, import_file, inbox, registry
 
-from profileops.core import pipeline
+from profileops.core import model, pipeline
 from profileops.core.http import HttpError
 from profileops.sources import github, scholarly
 from profileops.sources.base import Candidate, SourceResult
@@ -48,18 +48,37 @@ def test_orcid_mapping():
 def test_crossref_enriches_existing_record_by_doi(ws):
     import_file(ws, EXPORT)
     cand = scholarly.map_crossref(crossref_item("10.1234/JFG.2023.0001", "Surface charging of lunar craters under solar wind",
-                                                venue="Journal of Fictional Geophysics: Planets"))
+                                                venue="Journal of Fictional Geophysics: Planets", volume="129"))
     res = SourceResult("crossref", [cand], kinds={"publication"})
     run = pipeline.apply_results(ws, [res])
     rec = by_ref(registry(ws), "published_papers/1001")
-    # Crossref outranks researchmap for bibliographic fields; matched by DOI, linked, not duplicated
-    assert rec["venue"]["en"] == "Journal of Fictional Geophysics: Planets"
-    assert rec["origin"]["venue.en"] == "crossref"
+    # Matched by DOI, linked, not duplicated
     assert {s["source"] for s in rec["sources"]} == {"crossref", "researchmap"}
     assert len(registry(ws).records) == 16 and not run.reports[0].created
+    # researchmap (curated by the researcher) keeps what is displayed: venue, date, authors
+    assert rec["venue"]["en"] == "Journal of Fictional Geophysics" and rec["date"] == "2023-05-10"
+    # Crossref wins for volume/issue/pages and fills what is empty (publisher)
+    assert rec["volume"] == "129" and rec["origin"]["volume"] == "crossref"
+    assert rec["publisher"]["en"] == "Fictional Union"
     # A later researchmap import does not undo the higher-priority value
     import_file(ws, EXPORT)
-    assert by_ref(registry(ws), "published_papers/1001")["venue"]["en"] == "Journal of Fictional Geophysics: Planets"
+    assert by_ref(registry(ws), "published_papers/1001")["volume"] == "129"
+
+
+def test_meeting_abstract_doi_is_a_conference_abstract_and_checked_against_talks(ws):
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    talk = next(r for r in reg.records.values() if r["kind"] == "presentation")
+    title = model.text(talk["title"], "en")
+    w = {"put-code": 7, "type": "preprint", "title": {"title": {"value": title}},
+         "publication-date": {"year": {"value": str(talk["date"])[:4]}},
+         "external-ids": {"external-id": [{"external-id-type": "doi", "external-id-value": "10.5194/epsc2026-1171",
+                                           "external-id-relationship": "self"}]}}
+    c = scholarly.map_orcid_work(w)
+    assert (c.kind, c.data["subtype"]) == ("misc", "conference_abstract")
+    run = pipeline.apply_results(ws, [SourceResult("orcid", [c], kinds={"misc"})])
+    assert not run.reports[0].created  # not published as a second item; a human decides
+    assert any(i["type"] == "possible_duplicate" for i in inbox(ws).open_items())
 
 
 def test_new_orcid_matched_work_is_created_public(ws):

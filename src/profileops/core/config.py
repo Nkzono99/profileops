@@ -86,11 +86,18 @@ DEFAULTS: dict[str, Any] = {
             "github": ["software"],
         },
         # Field-level source priority (higher wins). "manual" always wins.
+        # researchmap is curated by the researcher, so it wins for what is displayed
+        # (title, authors, venue, date); Crossref wins for volume/issue/pages/publisher.
+        # A lower-priority source still fills a field that is empty.
         "field_priority": {
-            "default": {"crossref": 40, "researchmap": 30, "orcid": 25, "openalex": 20, "github": 20},
+            "default": {"researchmap": 40, "crossref": 35, "orcid": 25, "openalex": 20, "github": 20},
+            "display": {"researchmap": 45, "crossref": 40, "orcid": 30, "openalex": 20, "github": 20},
             "bibliographic": {"crossref": 50, "openalex": 35, "researchmap": 30, "orcid": 25},
         },
-        "bibliographic_fields": ["venue", "volume", "issue", "pages", "publisher", "date", "authors"],
+        "field_groups": {
+            "display": ["title", "authors", "venue", "date"],
+            "bibliographic": ["volume", "issue", "pages", "publisher"],
+        },
         # Default visibility for records created by each source.
         "default_visibility": {
             "researchmap": "from_source",
