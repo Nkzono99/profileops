@@ -329,7 +329,7 @@ class SiteBuilder:
             same = [u for u, _ in profile_links(prof, lang, base)]
             ld = seo.json_ld({
                 "@context": "https://schema.org", "@type": "ProfilePage", "url": url, "inLanguage": lang,
-                "dateModified": self.data.get("updated"),
+                "dateModified": self.data.get("updated_at") or None,
                 "mainEntity": seo.person(prof, lang, base, same, knows, portrait),
             })
         elif page == "publications":

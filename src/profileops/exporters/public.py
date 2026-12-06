@@ -81,6 +81,18 @@ def _public_profile(profile: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _stamp(v: Any) -> str:
+    """An updated_at value as an ISO 8601 UTC date-time ('' when missing)."""
+    if not v:
+        return ""
+    t = (v.isoformat() if hasattr(v, "isoformat") else str(v)).strip().replace(" ", "T")
+    if len(t) == 10:
+        return f"{t}T00:00:00Z"
+    if t.endswith("+00:00"):
+        t = t[:-6] + "Z"
+    return t if t.endswith("Z") or "+" in t[10:] or "-" in t[10:] else f"{t}Z"
+
+
 def build_dataset(ws: Workspace, reg: Registry) -> dict[str, Any]:
     cfg = ws.config
     public_ids = {rid for rid, r in reg.records.items() if is_public(r, cfg)}
@@ -127,8 +139,11 @@ def build_dataset(ws: Workspace, reg: Registry) -> dict[str, Any]:
     }
     if metrics:
         data["metrics"] = metrics
-    data["updated"] = max([str(r.get("updated_at") or "") for rid, r in reg.records.items() if rid in public_ids]
-                          + [str((reg.profile or {}).get("updated_at") or "")] or [""])[:10]
+    stamp = max([_stamp(r.get("updated_at")) for rid, r in reg.records.items() if rid in public_ids]
+                + [_stamp((reg.profile or {}).get("updated_at"))])
+    data["updated"] = stamp[:10]
+    # Full date-time with time zone, as schema.org dateModified wants it.
+    data["updated_at"] = stamp
     data["digest"] = hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
     return data
 
