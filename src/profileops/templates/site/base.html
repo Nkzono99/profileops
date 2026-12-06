@@ -34,7 +34,22 @@
 
 {% if icons['favicon.ico'] %}<link rel="icon" href="{{ asset }}favicon.ico" sizes="32x32">
 {% endif %}
-{% if icons['favicon.svg'] %}<link rel="icon" href="{{ asset }}favicon.svg" type="image/svg+xml">
+{% if icons['favicon.svg'] %}<link rel="icon" href="{{ asset }}favicon.svg" type="image/svg+xml" id="favicon-svg">
+{% if icons['favicon-dark.svg'] %}{# Browsers draw an SVG favicon once; swap it when the theme changes. #}
+<script>
+(function () {
+  var dark = window.matchMedia("(prefers-color-scheme: dark)");
+  var light = "{{ asset }}{{ 'favicon-light.svg' if icons['favicon-light.svg'] else 'favicon.svg' }}";
+  function update() {
+    var link = document.getElementById("favicon-svg"), next = link.cloneNode();
+    next.href = dark.matches ? "{{ asset }}favicon-dark.svg" : light;
+    link.replaceWith(next);
+  }
+  update();
+  dark.addEventListener("change", update);
+})();
+</script>
+{% endif %}
 {% endif %}
 {% if icons['apple-touch-icon.png'] %}<link rel="apple-touch-icon" href="{{ asset }}apple-touch-icon.png">
 {% endif %}

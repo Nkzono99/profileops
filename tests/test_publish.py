@@ -213,9 +213,10 @@ def test_geo_llms_txt_item_lists_and_static_files(ws):
     assert (site / "google123.html").read_text(encoding="utf-8").startswith("google-site-verification")
     assert (site / "favicon.svg").exists()
     home = (site / "index.html").read_text(encoding="utf-8")
-    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in home
+    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml" id="favicon-svg">' in home
     assert 'href="../favicon.svg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
     assert "apple-touch-icon" not in home
+    assert "favicon-dark.svg" not in home
     llms = (site / "llms.txt").read_text(encoding="utf-8")
     assert llms.startswith("# Taro Kenkyu (研究 太郎)\n")
     assert "Surface charging of lunar craters under solar wind" in llms
@@ -268,3 +269,20 @@ def test_news_derived_from_records_with_override_and_feed(ws):
     assert all(not i.get("derived") for i in items)
     public_ids = {r["id"] for r in data["records"]}
     assert all(i["about"] in public_ids for i in newsmod.items(data["records"], {}, ["en"]) if i.get("derived"))
+
+
+def test_theme_favicon_swaps_with_color_scheme(ws):
+    import_file(ws, EXPORT)
+    static = ws.root / "static"
+    static.mkdir()
+    for name in ("favicon.svg", "favicon-light.svg", "favicon-dark.svg"):
+        (static / name).write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+    res = pipeline.build(ws)
+    assert not res.leaks
+    site = res.out / "site"
+    home = (site / "index.html").read_text(encoding="utf-8")
+    assert 'id="favicon-svg"' in home
+    assert 'matchMedia("(prefers-color-scheme: dark)")' in home
+    assert '"favicon-dark.svg"' in home and '"favicon-light.svg"' in home
+    ja = (site / "ja" / "index.html").read_text(encoding="utf-8")
+    assert '"../favicon-dark.svg"' in ja
