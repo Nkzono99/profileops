@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["registry/**", "profileops.yaml", "assets/**", "researchmap-export/**"]
+    paths: ["registry/**", "profileops.yaml", "assets/**", "static/**", "researchmap-export/**"]
 
 concurrency:
   group: profileops
