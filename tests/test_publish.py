@@ -135,8 +135,8 @@ def test_theme_figures_software_order_and_links(ws):
     reg.put({"id": "theme-cave", "kind": "theme", "title": {"en": "Cave plasma"},
              "extra": {"image": "research/cave.jpg", "credit": {"en": "From Kenkyu (2025)"},
                        "license": "CC BY 4.0", "summary": {"en": "Charging in caves."}}, **base})
-    for rid, date, extra in [("sw-old", "2019-01-01", {}), ("sw-new", "2025-01-01", {}),
-                             ("sw-main", "2018-01-01", {"order": 1})]:
+    for rid, date, extra in [("sw-a-old", "2019-01-01", {}), ("sw-b-new", "2025-01-01", {}),
+                             ("sw-c-main", "2018-01-01", {"order": 1}), ("sw-d-lib", "2017-01-01", {})]:
         reg.put({"id": rid, "kind": "software", "title": {"en": rid}, "date": date, "extra": extra,
                  "identifiers": {"github": f"taro/{rid}"}, **base})
     reg.save()
@@ -150,7 +150,18 @@ def test_theme_figures_software_order_and_links(ws):
     assert 'src="assets/research/cave.jpg"' in home and "CC BY 4.0" in home
     assert 'src="../assets/research/cave.jpg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
     sw = (site / "software.html").read_text(encoding="utf-8")
-    assert sw.index("sw-main") < sw.index("sw-new") < sw.index("sw-old")
+    assert sw.index("sw-c-main") < sw.index("sw-b-new") < sw.index("sw-a-old")
+    assert 'class="sw-group"' in sw and "toc" not in sw  # a single unnamed group
+
+    ws.config["site"]["software_groups"] = [
+        {"title": {"en": "Libraries", "ja": "ライブラリ"}, "items": ["SW-D-LIB", "missing-repo"]},
+        {"title": {"en": "Empty"}, "items": ["nothing"]},
+    ]
+    res = pipeline.build(ws)
+    sw = (site / "software.html").read_text(encoding="utf-8")
+    assert sw.index("<h2>Libraries</h2>") < sw.index("sw-d-lib") < sw.index("<h2>Other</h2>") < sw.index("sw-c-main")
+    assert ">Empty<" not in sw and 'href="#libraries"' in sw
+    assert "<h2>ライブラリ</h2>" in (site / "ja" / "software.html").read_text(encoding="utf-8")
     contact = (site / "contact.html").read_text(encoding="utf-8")
     assert contact.count("orcid.org/0000-0002-1825-0097") == 1
     assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact

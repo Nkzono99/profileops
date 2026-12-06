@@ -291,3 +291,42 @@ def test_export_drop_folder_imported_once_and_replaces_api(ws, monkeypatch):
     results, errors, got = pipeline.collect(ws)
     assert got and got[0].name == "rm_researchers20261205-1.jsonl" and not errors
     assert seen["exclude"] == ("researchmap",) and results[0].source == "researchmap"
+
+
+def test_profile_identifiers_merge_per_key(ws, tmp_path):
+    from profileops.core import review
+    from profileops.core.journal import Journal
+
+    import_file(ws, EXPORT)
+    reg = registry(ws)
+    prof = dict(reg.profile)
+    prof["identifiers"] = {**prof["identifiers"], "google_scholar": "ABCDEFGHIJKL"}
+    reg.set_profile(prof)
+    reg.save()
+
+    # researchmap changes its own identifier: applied, the hand-added one is kept, no conflict.
+    lines = export_lines()
+    lines[0]["merge"]["identifiers"]["researcher_id"] = ["A-1234-2020"]
+    import_file(ws, write_export(tmp_path / "e2.jsonl", lines))
+    ids = registry(ws).profile["identifiers"]
+    assert ids["researcher_id"] == "A-1234-2020" and ids["google_scholar"] == "ABCDEFGHIJKL"
+    assert ids["orcid"] == "0000-0002-1825-0097"
+    assert not inbox(ws).open_items()
+
+    # Changed on both sides: a conflict for that key only, approved into the nested field.
+    reg = registry(ws)
+    prof = dict(reg.profile)
+    prof["identifiers"] = {**prof["identifiers"], "researcher_id": "B-9999-2020"}
+    reg.set_profile(prof)
+    reg.save()
+    lines[0]["merge"]["identifiers"]["researcher_id"] = ["C-5555-2021"]
+    import_file(ws, write_export(tmp_path / "e3.jsonl", lines))
+    box = inbox(ws)
+    (item,) = box.open_items()
+    assert [c["field"] for c in item["changes"]] == ["identifiers.researcher_id"]
+    reg = registry(ws)
+    review.approve(reg, box, Journal(ws.journal_dir, actor="test"), item["id"])
+    reg.save()
+    ids = registry(ws).profile["identifiers"]
+    assert ids["researcher_id"] == "C-5555-2021" and ids["google_scholar"] == "ABCDEFGHIJKL"
+    assert "identifiers.researcher_id" not in registry(ws).profile

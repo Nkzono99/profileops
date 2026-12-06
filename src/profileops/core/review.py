@@ -108,7 +108,7 @@ def approve(reg: Registry, inbox: Inbox, journal: Journal, item_id: str, *,
         if target == "profile":
             prof = model.deepcopy(reg.profile or {})
             for c in changes:
-                prof[c["field"]] = c["after"]
+                paths.set_(prof, c["field"], c["after"])
                 prof.setdefault("origin", {})[c["field"]] = item["source"]
             prof["updated_at"] = now_iso()
             reg.set_profile(prof)

@@ -3,10 +3,17 @@
 {% block content %}
 <h1>{{ label('software') }}</h1>
 {% if sec.software %}
+{% if sec.software | length > 1 %}
+<p class="toc">{% for g in sec.software %}<a href="#{{ g.id }}">{{ t(g.title) }}</a>{% endfor %}</p>
+{% endif %}
+{% for g in sec.software %}
+<section class="sw-group" id="{{ g.id }}">
+{% if g.title %}<h2>{{ t(g.title) }}</h2>{% endif %}
+{% if g.summary %}<p class="sw-summary">{{ t(g.summary) }}</p>{% endif %}
 <ul class="cards">
-{% for r in sec.software | sort(attribute='id') %}
+{% for r in g['items'] %}
   <li class="card" id="{{ r.id }}">
-    <h2><a href="{{ (r.urls or ['#'])[0] }}">{{ t(r.title) }}</a></h2>
+    <h3><a href="{{ (r.urls or ['#'])[0] }}">{{ t(r.title) }}</a></h3>
     {% if r.abstract %}<p>{{ t(r.abstract) }}</p>{% endif %}
     <p class="meta">
       {% set ex = r.extra or {} %}
@@ -18,6 +25,8 @@
   </li>
 {% endfor %}
 </ul>
+</section>
+{% endfor %}
 {% else %}
 <p>{{ label('no_items') }}</p>
 {% endif %}

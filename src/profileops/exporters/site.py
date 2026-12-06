@@ -72,6 +72,7 @@ LABELS: dict[str, dict[str, str]] = {
     "role_coinvestigator": {"en": "Co-investigator", "ja": "研究分担者"},
     "role_partner": {"en": "Collaborator", "ja": "連携研究者"},
     "role_research_collaborator": {"en": "Collaborator", "ja": "研究協力者"},
+    "other_software": {"en": "Other", "ja": "その他"},
     "no_items": {"en": "Nothing to show yet.", "ja": "まだ掲載できる項目はありません。"},
 }
 
@@ -250,6 +251,38 @@ class SiteBuilder:
                 "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year,
                 "profile_links": lambda p: profile_links(p or {}, lang, (self.cfg.get("site") or {}).get("base_url", ""))}
 
+    def software_groups(self) -> list[dict[str, Any]]:
+        """Software in the groups of `site.software_groups`, in the listed order.
+
+        Each group is {title: {en, ja}, items: [repository name | record id, ...]}.
+        Records not listed follow in an "Other" group (or alone when no groups are
+        configured), by extra.order and then newest first.
+        """
+        recs = sorted(sorted(self.by_kind("software"), key=lambda r: (r.get("date") or "", r["id"]), reverse=True),
+                      key=lambda r: (r.get("extra") or {}).get("order", 999))
+        names: dict[str, dict[str, Any]] = {}
+        for r in recs:
+            gh = str((r.get("identifiers") or {}).get("github") or "")
+            for key in (r["id"], gh, gh.rsplit("/", 1)[-1], model.text(r.get("title"), "en")):
+                if key:
+                    names.setdefault(key.lower(), r)
+        used: set[str] = set()
+        groups = []
+        for g in (self.cfg.get("site") or {}).get("software_groups") or []:
+            items = []
+            for name in g.get("items") or []:
+                r = names.get(str(name).lower())
+                if r and r["id"] not in used:
+                    used.add(r["id"])
+                    items.append(r)
+            if items:
+                groups.append({"title": g.get("title"), "id": g.get("id") or normalize.slug(model.text(g.get("title"), "en")),
+                               "summary": g.get("summary"), "items": items})
+        rest = [r for r in recs if r["id"] not in used]
+        if rest:
+            groups.append({"title": LABELS["other_software"] if groups else None, "id": "other", "items": rest})
+        return groups
+
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
         pre = [r for r in pubs + self.by_kind("misc") if is_preprint(r)]
@@ -268,8 +301,7 @@ class SiteBuilder:
             "invited": [r for r in self.by_kind("presentation") if (r.get("flags") or {}).get("invited")],
             "talks": [r for r in self.by_kind("presentation") if not (r.get("flags") or {}).get("invited")],
             # Manual extra.order first, then the most recent.
-            "software": sorted(sorted(self.by_kind("software"), key=lambda r: (r.get("date") or "", r["id"]), reverse=True),
-                               key=lambda r: (r.get("extra") or {}).get("order", 999)),
+            "software": self.software_groups(),
             "themes": sorted(self.by_kind("theme"), key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
             "highlights": sorted([r for r in self.by_kind("theme") if (r.get("extra") or {}).get("image")
                                   and (r.get("extra") or {}).get("featured", True)],
