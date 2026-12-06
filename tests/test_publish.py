@@ -185,8 +185,13 @@ def test_seo_metadata_sitemap_and_json_ld(ws):
     assert '<meta name="google-site-verification" content="tok123">' in home
     assert '<meta property="og:locale" content="en_US">' in home
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S).group(1))
+    nodes = {n["@type"]: n for n in ld["@graph"]}
+    site_node, ld = nodes["WebSite"], nodes["ProfilePage"]
+    assert site_node["@id"] == "https://example.github.io/#website" and site_node["url"] == "https://example.github.io/"
+    assert site_node["name"] == "Taro Kenkyu" and site_node["alternateName"] == ["研究 太郎"]
+    assert ld["isPartOf"] == {"@id": "https://example.github.io/#website"}
     person = ld["mainEntity"]
-    assert ld["@type"] == "ProfilePage" and person["@type"] == "Person"
+    assert person["@type"] == "Person"
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", ld["dateModified"])
     assert person["name"] == "Taro Kenkyu" and "研究 太郎" in person["alternateName"]
     assert person["@id"] == "https://example.github.io/#person"

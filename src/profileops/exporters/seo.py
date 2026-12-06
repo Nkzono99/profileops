@@ -49,6 +49,18 @@ def json_ld(obj: dict[str, Any]) -> str:
         .replace("</", "<\\/")
 
 
+def website(name: str, alternate: list[str], base: str, langs: list[str]) -> dict[str, Any]:
+    """WebSite node of the home page: the site name Google shows in results."""
+    return {
+        "@type": "WebSite",
+        "@id": absolute(base, "#website"),
+        "url": absolute(base, ""),
+        "name": name,
+        "alternateName": sorted({a for a in alternate if a and a != name}) or None,
+        "inLanguage": langs if len(langs) > 1 else (langs[0] if langs else None),
+    }
+
+
 def person(profile: dict[str, Any], lang: str, base: str, same_as: list[str],
            knows_about: list[str], image: str | None) -> dict[str, Any]:
     names = profile.get("name") or {}

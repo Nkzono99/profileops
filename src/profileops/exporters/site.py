@@ -327,11 +327,20 @@ class SiteBuilder:
                 portrait = seo.absolute(base, portrait) if base else None
             knows = [t(r.get("title")) for r in secs["areas"] + secs["keywords"] if t(r.get("title"))]
             same = [u for u, _ in profile_links(prof, lang, base)]
-            ld = seo.json_ld({
-                "@context": "https://schema.org", "@type": "ProfilePage", "url": url, "inLanguage": lang,
+            page_node = {
+                "@type": "ProfilePage", "url": url, "inLanguage": lang,
                 "dateModified": self.data.get("updated_at") or None,
                 "mainEntity": seo.person(prof, lang, base, same, knows, portrait),
-            })
+            }
+            if base:
+                names = prof.get("name") or {}
+                site_name = t(site.get("title")) or t(names)
+                alternate = [model.text(site.get("title"), lg) or model.text(names, lg) for lg in self.langs]
+                page_node["isPartOf"] = {"@id": seo.absolute(base, "#website")}
+                graph = [seo.website(site_name, alternate, base, self.langs), page_node]
+                ld = seo.json_ld({"@context": "https://schema.org", "@graph": graph})
+            else:
+                ld = seo.json_ld({"@context": "https://schema.org", **page_node})
         elif page == "publications":
             items = [seo.article(r, lang, person_id, self.is_self) for r in self.publication_records(secs)]
             ld = seo.json_ld(seo.item_list("CollectionPage", url, lang, person_id, items)) if items else None
