@@ -60,7 +60,10 @@ h3.year { font-size: 1rem; color: var(--muted); margin: 20px 0 6px; }
 .cv-entry .sub { color: var(--muted); font-size: .92rem; }
 .cv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .cv-head p { margin: 0; color: var(--muted); }
-button.no-print { font: inherit; padding: 6px 14px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); border-radius: 8px; cursor: pointer; }
+.print-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: .9rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.print-link:hover { color: var(--accent); }
+.print-link:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.print-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .contact dt { font-weight: 600; margin-top: 12px; }
 .contact dd { margin: 0; color: var(--muted); }
 .theme-image { max-width: 100%; border-radius: 8px; }

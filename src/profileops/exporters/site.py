@@ -56,7 +56,7 @@ LABELS: dict[str, dict[str, str]] = {
     "refereed": {"en": "refereed", "ja": "査読有"},
     "preprint": {"en": "preprint", "ja": "プレプリント"},
     "poster": {"en": "poster", "ja": "ポスター"},
-    "print": {"en": "Print / save as PDF", "ja": "印刷・PDF保存"},
+    "print": {"en": "Save as PDF", "ja": "PDFで保存"},
     "all_publications": {"en": "All publications", "ja": "すべての業績"},
     "projects": {"en": "Research themes", "ja": "研究テーマ"},
     "related": {"en": "Related publications", "ja": "関連業績"},

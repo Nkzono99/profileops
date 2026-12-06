@@ -9,7 +9,10 @@
     {% if profile.contact and profile.contact.email %}<p>{{ profile.contact.email }}</p>{% endif %}
     {% if profile.identifiers and profile.identifiers.orcid %}<p>ORCID: {{ profile.identifiers.orcid }}</p>{% endif %}
   </div>
-  <button class="no-print" onclick="window.print()">{{ label('print') }}</button>
+  <button class="print-link no-print" type="button" onclick="window.print()">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+    <span>{{ label('print') }}</span>
+  </button>
 </div>
 
 {% if profile.degrees %}
