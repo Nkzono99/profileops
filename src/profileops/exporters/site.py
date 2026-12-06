@@ -19,6 +19,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from ..core import model, normalize
+from ..core.match import is_preprint
 
 LABELS: dict[str, dict[str, str]] = {
     "home": {"en": "Home", "ja": "ホーム"},
@@ -54,6 +55,7 @@ LABELS: dict[str, dict[str, str]] = {
     "invited": {"en": "invited", "ja": "招待"},
     "refereed": {"en": "refereed", "ja": "査読有"},
     "preprint": {"en": "preprint", "ja": "プレプリント"},
+    "poster": {"en": "poster", "ja": "ポスター"},
     "print": {"en": "Print / save as PDF", "ja": "印刷・PDF保存"},
     "all_publications": {"en": "All publications", "ja": "すべての業績"},
     "projects": {"en": "Research themes", "ja": "研究テーマ"},
@@ -94,6 +96,18 @@ def _text_html(value: Any) -> Markup:
         "<p>" + "<br>".join(html.escape(line) for line in p.splitlines()) + "</p>" for p in paras))
 
 
+def name_variants(name: str) -> set[str]:
+    """Common bibliographic spellings of a Latin-script name: "J. Nakazono", "Nakazono, J." ..."""
+    parts = [p for p in re.split(r"[\s,]+", name.strip()) if p]
+    if len(parts) < 2 or not all(p.isascii() for p in parts):
+        return set()
+    out = set()
+    for given, family in ((parts[0], parts[-1]), (parts[-1], parts[0])):
+        out |= {f"{given[0]}. {family}", f"{given[0]} {family}", f"{family}, {given[0]}.",
+                f"{family} {given[0]}", f"{given} {family}", f"{family} {given}"}
+    return out
+
+
 class SiteBuilder:
     def __init__(self, dataset: dict[str, Any], cfg: dict[str, Any]):
         self.data = dataset
@@ -108,6 +122,8 @@ class SiteBuilder:
         for v in (cfg["researcher"].get("name") or {}).values():
             if v:
                 variants.add(v)
+        for v in list(variants):
+            variants |= name_variants(v)
         self.self_keys = {normalize.name_key(v) for v in variants if v}
         self.env = Environment(loader=FileSystemLoader(str(_template_dir())),
                                autoescape=select_autoescape(["html"]), trim_blocks=True,
@@ -190,10 +206,17 @@ class SiteBuilder:
 
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
+        pre = [r for r in pubs + self.by_kind("misc") if is_preprint(r)]
+        pre_ids = {r["id"] for r in pre}
+
+        def thesis(r: dict[str, Any]) -> bool:
+            return str(r.get("subtype", "")).startswith("thesis")
+
         return {
-            "journal": [r for r in pubs if (r.get("flags") or {}).get("refereed") and r.get("subtype") not in ("preprint",) and not str(r.get("subtype", "")).startswith("thesis")],
-            "other_pubs": [r for r in pubs if not (r.get("flags") or {}).get("refereed") and r.get("subtype") not in ("preprint",) and not str(r.get("subtype", "")).startswith("thesis")] + self.by_kind("misc"),
-            "preprints": [r for r in pubs if r.get("subtype") == "preprint"],
+            "journal": [r for r in pubs if (r.get("flags") or {}).get("refereed") and r["id"] not in pre_ids and not thesis(r)],
+            "other_pubs": [r for r in pubs + self.by_kind("misc")
+                           if not (r.get("flags") or {}).get("refereed") and r["id"] not in pre_ids and not thesis(r)],
+            "preprints": pre,
             "theses": [r for r in pubs if str(r.get("subtype", "")).startswith("thesis")],
             "books": self.by_kind("book"),
             "invited": [r for r in self.by_kind("presentation") if (r.get("flags") or {}).get("invited")],

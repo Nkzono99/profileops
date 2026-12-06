@@ -72,7 +72,12 @@ def _version_cb(value: bool) -> None:
 
 @app.callback()
 def main(version: Annotated[bool, typer.Option("--version", callback=_version_cb, is_eager=True)] = False) -> None:
-    pass
+    # Japanese titles must not turn into mojibake on Windows consoles (cp932).
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):
+            pass
 
 
 # --------------------------------------------------------------------------- init

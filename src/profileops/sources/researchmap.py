@@ -311,6 +311,7 @@ def map_item(rtype: str, rid: str | None, item: dict[str, Any]) -> Candidate | N
     flags: dict[str, Any] = {}
     for src, dst in (("referee", "refereed"), ("invited", "invited"),
                      ("is_international_journal", "international"),
+                     ("is_international_presentation", "international"),
                      ("is_international_collaboration", "international_collaboration"),
                      ("rm:is_open_access", "open_access"), ("major_achievement", "major")):
         if isinstance(item.get(src), bool) and item.get(src):

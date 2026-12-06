@@ -28,7 +28,7 @@ def is_preprint(data: dict[str, Any]) -> bool:
     if data.get("subtype") == "preprint":
         return True
     d = normalize.doi((data.get("identifiers") or {}).get("doi")) or ""
-    if d.startswith("10.48550/") or d.startswith("10.1101/") or d.startswith("10.22541/"):
+    if d.startswith(("10.48550/", "10.1101/", "10.22541/", "10.1002/essoar", "10.31223/", "10.21203/")):
         return True
     venue = model.text(data.get("venue"), "en").lower()
     return any(s in venue for s in ("arxiv", "biorxiv", "essoar", "preprint"))

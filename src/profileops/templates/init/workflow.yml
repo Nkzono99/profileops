@@ -18,6 +18,8 @@ permissions:
 env:
   PROFILEOPS: uvx --from git+https://github.com/Nkzono99/profileops@main profileops
   # Public site repository (owner/name). Leave empty to skip deployment.
+  # Deployment is skipped until the SITE_DEPLOY_KEY secret exists.
+  HAS_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY != '' }}
   SITE_REPO: ""
 
 jobs:
@@ -49,7 +51,7 @@ jobs:
 
       # `run` deletes build/site when the leak check fails, so a leaking build is never deployed.
       - name: Deploy public site
-        if: (success() || failure()) && env.SITE_REPO != '' && hashFiles('build/site/index.html') != ''
+        if: (success() || failure()) && env.SITE_REPO != '' && env.HAS_DEPLOY_KEY == 'true' && hashFiles('build/site/index.html') != ''
         uses: peaceiris/actions-gh-pages@v4
         with:
           deploy_key: ${{ secrets.SITE_DEPLOY_KEY }}

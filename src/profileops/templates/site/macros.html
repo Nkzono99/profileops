@@ -19,7 +19,7 @@
   {% if r.authors %}<span class="authors">{{ authors(r) }}</span>{% endif %}
   <span class="cite">{% if r.venue %}<em>{{ t(r.venue) }}</em>{% endif %}{% if r.location %}, {{ t(r.location) }}{% endif %}{% if r.date %}, {{ r.date }}{% endif %}
   {% if r.flags and r.flags.invited %}<span class="tag">{{ label('invited') }}</span>{% endif %}
-  {% if r.subtype == 'poster' %}<span class="tag">poster</span>{% endif %}</span>
+  {% if r.subtype == 'poster' %}<span class="tag">{{ label('poster') }}</span>{% endif %}</span>
 </li>
 {% endmacro %}
 

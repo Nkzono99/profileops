@@ -109,3 +109,11 @@ def test_cli_end_to_end(tmp_path, monkeypatch):
     assert "Our paper was accepted" in (root / "build/site/news.html").read_text(encoding="utf-8")
     r = runner.invoke(app, ["export", "bibtex", "-C", str(root)])
     assert "@article" in r.output
+
+
+def test_name_variants():
+    from profileops.exporters.site import name_variants
+
+    v = name_variants("Jin NAKAZONO")
+    assert "J. NAKAZONO" in v and "NAKAZONO, J." in v
+    assert name_variants("中園 仁") == set()
