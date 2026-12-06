@@ -1,0 +1,11 @@
+# Store and check out text files with LF on every OS (Windows editors and
+# Python write_text would otherwise bring CRLF in).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
