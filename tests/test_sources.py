@@ -208,3 +208,15 @@ def test_openalex_year_only_date_is_not_jan_first():
     assert scholarly.map_openalex(w).data["date"] == "2026"
     w["publication_date"] = "2026-03-15"
     assert scholarly.map_openalex(w).data["date"] == "2026-03-15"
+
+
+def test_coarser_agreeing_date_is_not_a_change_or_conflict(ws):
+    import_file(ws, EXPORT)
+    rec = by_ref(registry(ws), "published_papers/1001")  # date 2023-05-10 from researchmap
+    doi = rec["identifiers"]["doi"]
+    for date in ("2023-05-01", "2023"):  # second import: snapshot differs, registry differs
+        c = Candidate("openalex", f"doi:{doi}", "publication",
+                      {"title": rec["title"], "date": date, "identifiers": {"doi": doi}})
+        pipeline.apply_results(ws, [SourceResult("openalex", [c], kinds={"publication"})])
+    assert by_ref(registry(ws), "published_papers/1001")["date"] == "2023-05-10"
+    assert not [i for i in inbox(ws).open_items() if i["type"] == "conflict"]

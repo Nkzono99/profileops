@@ -274,6 +274,8 @@ class Reconciler:
             r = paths.get(rec, path)
             if paths.equal(c, r):
                 continue
+            if path in ("date", "end_date") and isinstance(c, str) and isinstance(r, str) and r.startswith(c):
+                continue  # a coarser date that agrees (2026 vs 2026-08) adds nothing
             if path in locked or paths.top(path) in locked:
                 changes.append({"field": path, "suppressed": True})
                 continue
