@@ -233,3 +233,24 @@ def test_api_response_shapes(tmp_path):
     p.write_text(json.dumps(graph), encoding="utf-8")
     res = rm.parse(p)
     assert res.profile["name"]["en"] == "Taro Kenkyu" and len(res.candidates) == 1
+
+
+def test_encrypted_zip_needs_password(tmp_path):
+    import zipfile
+
+    from profileops.sources import researchmap as rm
+
+    p = tmp_path / "plain.zip"
+    with zipfile.ZipFile(p, "w") as z:
+        z.write(EXPORT, "rm.jsonl")
+    assert len(rm.parse(p).candidates) == 16
+    # mark the entry as encrypted (flag bit 0) to exercise the error path
+    data = bytearray(p.read_bytes())
+    for sig in (b"PK\x03\x04", b"PK\x01\x02"):
+        i = data.find(sig)
+        off = i + (6 if sig == b"PK\x03\x04" else 8)
+        data[off] |= 0x1
+    enc = tmp_path / "enc.zip"
+    enc.write_bytes(bytes(data))
+    with pytest.raises(rm.EncryptedZipError, match="password"):
+        rm.parse(enc)

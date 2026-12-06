@@ -99,7 +99,11 @@ def _iter_json_docs(text: str) -> Iterable[Any]:
             raise ValueError(f"line {n}: invalid JSON ({e.msg})") from e
 
 
-def _iter_inputs(path: Path) -> Iterable[tuple[str, str]]:
+class EncryptedZipError(ValueError):
+    pass
+
+
+def _iter_inputs(path: Path, password: str | None = None) -> Iterable[tuple[str, str]]:
     exts = (".json", ".jsonl", ".ndjson", ".txt")
     if path.is_dir():
         for p in sorted(path.rglob("*")):
@@ -108,8 +112,22 @@ def _iter_inputs(path: Path) -> Iterable[tuple[str, str]]:
     elif path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as z:
             for name in sorted(z.namelist()):
-                if name.lower().endswith(exts):
-                    yield name, io.TextIOWrapper(z.open(name), encoding="utf-8-sig").read()
+                if not name.lower().endswith(exts):
+                    continue
+                encrypted = bool(z.getinfo(name).flag_bits & 0x1)
+                if encrypted and not password:
+                    raise EncryptedZipError(
+                        f"{path.name} is password protected (researchmap export password). "
+                        "Pass --zip-password, or extract the .jsonl and import that file.")
+                try:
+                    raw = z.read(name, pwd=password.encode("utf-8") if password else None)
+                except RuntimeError as e:
+                    raise EncryptedZipError(f"{path.name}: wrong zip password ({e})") from e
+                except NotImplementedError as e:
+                    raise EncryptedZipError(
+                        f"{path.name}: unsupported zip encryption ({e}); extract it with an archiver "
+                        "and import the .jsonl") from e
+                yield name, io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8-sig").read()
     else:
         yield str(path), path.read_text(encoding="utf-8-sig")
 
@@ -405,10 +423,10 @@ def map_profile(p: dict[str, Any]) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- entry points
-def parse(path: Path) -> SourceResult:
+def parse(path: Path, password: str | None = None) -> SourceResult:
     result = SourceResult(NAME, complete=False)
     seen: set[str] = set()
-    for name, text in _iter_inputs(path):
+    for name, text in _iter_inputs(path, password):
         try:
             docs = list(_iter_json_docs(text))
         except ValueError as e:

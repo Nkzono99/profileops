@@ -7,3 +7,5 @@ dist/
 build/
 .cache/
 .profileops.lock
+_handoff/
+imports/

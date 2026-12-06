@@ -117,17 +117,24 @@ def import_(
     dry_run: Annotated[bool, typer.Option("--dry-run", "-n", help="Show what would change; write nothing")] = False,
     partial: Annotated[bool, typer.Option(help="The file is not a complete export (disables deletion candidates)")] = False,
     allow_bulk: Annotated[bool, typer.Option(help="Allow changes beyond the safety limits")] = False,
+    zip_password: Annotated[str | None, typer.Option(
+        envvar="PROFILEOPS_ZIP_PASSWORD", help="Password of an encrypted researchmap export zip")] = None,
     verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False,
     root: RootOpt = None,
 ) -> None:
-    """Import an exported file (researchmap JSON / JSON Lines)."""
+    """Import an exported file (researchmap JSON / JSON Lines, or its zip)."""
     from .core import pipeline
 
     ws = _ws(root)
     if source != "researchmap":
         _err(f"error: unsupported import source {source!r} (supported: researchmap)")
         raise typer.Exit(2)
-    result = pipeline.researchmap_from_file(ws, path, complete=False if partial else None)
+    try:
+        result = pipeline.researchmap_from_file(ws, path, complete=False if partial else None,
+                                                password=zip_password)
+    except ValueError as e:
+        _err(f"error: {e}")
+        raise typer.Exit(2) from e
     _run_apply(ws, [result], dry_run=dry_run, allow_bulk=allow_bulk, verbose=verbose)
 
 

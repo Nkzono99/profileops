@@ -87,8 +87,9 @@ class _nullcontext:
 
 
 # --------------------------------------------------------------------------- sources
-def researchmap_from_file(ws: Workspace, path: Path, complete: bool | None = None) -> SourceResult:
-    result = rm.parse(path)
+def researchmap_from_file(ws: Workspace, path: Path, complete: bool | None = None,
+                          password: str | None = None) -> SourceResult:
+    result = rm.parse(path, password)
     if complete is None:
         complete = bool(ws.source_cfg("researchmap").get("complete", True))
     result.complete = complete
