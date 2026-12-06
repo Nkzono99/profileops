@@ -22,6 +22,7 @@ def plain(value: Any, limit: int = 0) -> str:
     """Text without markup, whitespace collapsed, cut at a word or sentence boundary."""
     text = re.sub(r"<[^>]+>", " ", str(value or ""))
     text = re.sub(r"\s+", " ", html.unescape(text)).strip()
+    text = re.sub(r"\s+([,.;:、。])", r"\1", text)
     if not limit or len(text) <= limit:
         return text
     cut = text[:limit]
@@ -68,6 +69,58 @@ def person(profile: dict[str, Any], lang: str, base: str, same_as: list[str],
         "description": plain(model.text(profile.get("bio"), lang), 300) or None,
         "knowsAbout": knows_about or None,
         "sameAs": same_as or None,
+    }
+
+
+def article(rec: dict[str, Any], lang: str, person_id: str | None, is_self) -> dict[str, Any]:
+    """schema.org ScholarlyArticle; the researcher's own author entry points at the Person."""
+    ids = rec.get("identifiers") or {}
+    doi = ids.get("doi")
+    authors = []
+    for name in model.authors_list(rec, lang):
+        if person_id and is_self(name):
+            authors.append({"@id": person_id})
+        else:
+            authors.append({"@type": "Person", "name": name})
+    venue = model.text(rec.get("venue"), lang)
+    return {
+        "@type": "ScholarlyArticle",
+        "name": model.text(rec.get("title"), lang),
+        "author": authors or None,
+        "datePublished": str(rec.get("date") or "")[:10] or None,
+        "isPartOf": {"@type": "Periodical", "name": venue} if venue else None,
+        "volumeNumber": rec.get("volume"),
+        "issueNumber": rec.get("issue"),
+        "pagination": rec.get("pages"),
+        "identifier": {"@type": "PropertyValue", "propertyID": "DOI", "value": doi} if doi else None,
+        "sameAs": f"https://doi.org/{doi}" if doi else None,
+        "url": (rec.get("urls") or [None])[0],
+        "isAccessibleForFree": True if (rec.get("flags") or {}).get("open_access") else None,
+    }
+
+
+def software(rec: dict[str, Any], lang: str, person_id: str | None) -> dict[str, Any]:
+    ex = rec.get("extra") or {}
+    return {
+        "@type": "SoftwareSourceCode",
+        "name": model.text(rec.get("title"), lang),
+        "description": model.text(rec.get("abstract"), lang) or None,
+        "codeRepository": (rec.get("urls") or [None])[0],
+        "programmingLanguage": ex.get("language"),
+        "license": ex.get("license"),
+        "softwareVersion": ex.get("latest_release"),
+        "author": {"@id": person_id} if person_id else None,
+    }
+
+
+def item_list(page_type: str, url: str | None, lang: str, person_id: str | None,
+              items: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "@context": "https://schema.org", "@type": page_type, "url": url, "inLanguage": lang,
+        "about": {"@id": person_id} if person_id else None,
+        "mainEntity": {"@type": "ItemList", "numberOfItems": len(items),
+                       "itemListElement": [{"@type": "ListItem", "position": i, "item": it}
+                                           for i, it in enumerate(items, 1)]},
     }
 
 

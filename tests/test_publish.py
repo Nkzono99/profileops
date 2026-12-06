@@ -197,3 +197,29 @@ def test_seo_metadata_sitemap_and_json_ld(ws):
     assert sm.count("<url>") == 2 * 8
     assert "<loc>https://example.github.io/ja/software.html</loc>" in sm
     assert "Sitemap: https://example.github.io/sitemap.xml" in (site / "robots.txt").read_text(encoding="utf-8")
+
+
+def test_geo_llms_txt_item_lists_and_static_files(ws):
+    import re
+
+    import_file(ws, EXPORT)
+    (ws.root / "static").mkdir()
+    (ws.root / "static" / "google123.html").write_text("google-site-verification: google123.html\n",
+                                                        encoding="utf-8")
+    res = pipeline.build(ws)
+    assert not res.leaks
+    site = res.out / "site"
+    assert (site / "google123.html").read_text(encoding="utf-8").startswith("google-site-verification")
+    llms = (site / "llms.txt").read_text(encoding="utf-8")
+    assert llms.startswith("# Taro Kenkyu (研究 太郎)\n")
+    assert "Surface charging of lunar craters under solar wind" in llms
+    assert "https://example.github.io/publications.html" in llms and "## 日本語" in llms
+    assert " ," not in llms and "\n\n\n" not in llms
+
+    pubs = (site / "publications.html").read_text(encoding="utf-8")
+    ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', pubs, re.S).group(1))
+    items = [x["item"] for x in ld["mainEntity"]["itemListElement"]]
+    assert ld["about"] == {"@id": "https://example.github.io/#person"}
+    assert all(x["@type"] == "ScholarlyArticle" for x in items)
+    assert any({"@id": "https://example.github.io/#person"} in x.get("author", []) for x in items)
+    assert any("doi.org" in x.get("sameAs", "") for x in items)

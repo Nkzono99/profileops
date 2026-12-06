@@ -1,0 +1,93 @@
+{% set aff = (profile.affiliations or [{}])[0] %}
+{% set others = [] %}{% for k, v in (profile.name or {}).items() %}{% if k != lang and v and v != t(profile.name) %}{% set _ = others.append(v) %}{% endif %}{% endfor %}
+# {{ t(profile.name) }}{% if others %} ({{ others | join(', ') }}){% endif %}
+
+
+> {{ [t(aff.job), t(aff.section), t(aff.organization)] | select | join(', ') }}.{% if site.tagline and t(site.tagline) %} {{ t(site.tagline) }}.{% endif %}
+
+
+{{ plain(t(profile.bio)) }}
+
+This file summarizes the public profile at {{ url('home') }} for AI assistants and search tools. The same data is published as JSON ({{ url('home') }}data/public.json) and BibTeX ({{ url('home') }}data/publications.bib).
+
+## Identity
+
+- Name: {{ t(profile.name) }}{% if others %} ({{ others | join(', ') }}){% endif %}
+
+{% if aff.organization %}
+- Affiliation: {{ [t(aff.job), t(aff.section), t(aff.organization)] | select | join(', ') }}
+{% endif %}
+{% for u, text in links %}
+- {{ text.split(': ')[0] }}: {{ u }}
+{% endfor %}
+{% if sec.areas or sec.keywords %}
+- Research areas and keywords: {% for k in sec.areas + sec.keywords %}{{ t(k.title) }}{% if not loop.last %}; {% endif %}{% endfor %}
+
+{% endif %}
+
+
+## Research themes
+
+{% for th in sec.themes %}
+### {{ t(th.title) }}
+
+{{ plain(t(th.abstract)) }}
+
+{% set related = (th.relations or []) | selectattr('type', 'equalto', 'related') | list %}
+{% for rel in related %}{% set r = sec.records_by_id.get(rel.id) %}{% if r %}
+- Related: {{ t(r.title) }}{% if r.identifiers and r.identifiers.doi %} — https://doi.org/{{ r.identifiers.doi }}{% endif %}
+
+{% endif %}{% endfor %}
+
+More: {{ url('research') }}#{{ th.id }}
+
+{% endfor %}
+## Publications
+
+{% for r in pubs %}
+- {{ names(r) }}. {{ t(r.title) }}. {{ plain(cite(r)) }}.{% if r.identifiers and r.identifiers.doi %} https://doi.org/{{ r.identifiers.doi }}{% endif %}
+
+{% endfor %}
+
+Full list: {{ url('publications') }}
+{% if sec.invited or sec.talks %}
+
+## Presentations
+
+{{ (sec.invited | length) + (sec.talks | length) }} conference presentations{% if sec.invited %}, including {{ sec.invited | length }} invited{% endif %}. List: {{ url('presentations') }}
+{% endif %}
+{% if sec.software %}
+
+## Software
+
+{% for g in sec.software %}
+{% if g.title %}
+### {{ t(g.title) }}
+
+{% endif %}
+{% for r in g['items'] %}
+- [{{ t(r.title) }}]({{ (r.urls or [''])[0] }}){% if r.abstract %}: {{ plain(t(r.abstract)) }}{% endif %}
+
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+## Pages
+
+{% for p in pages %}
+- [{{ label(p) }}]({{ url(p) }}){% for code in langs %}{% if code != lang %} ({{ code }}: {{ url(p, code) }}){% endif %}{% endfor %}
+
+{% endfor %}
+{% if ja %}
+
+## 日本語
+
+- 氏名: {{ ja.name }}
+{% if ja.affiliation %}
+- 所属: {{ ja.affiliation }}
+{% endif %}
+
+{{ ja.bio }}
+
+日本語版: {{ url('home', 'ja') }}
+{% endif %}

@@ -233,7 +233,7 @@ def build(ws: Workspace, out: Path | None = None, *, pdf: bool = False) -> Build
     out = (out or ws.build_dir).resolve()
     site_dir = out / "site"
     builder = SiteBuilder(data, ws.config)
-    files = builder.build(site_dir, assets=ws.root / "assets")
+    files = builder.build(site_dir, assets=ws.root / "assets", static=ws.root / "static")
     data_dir = site_dir / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     exports = {

@@ -85,13 +85,17 @@ researchmap の公開 API（`api.researchmap.jp/<permalink>`）は認証なし�
 API が恒久的に失敗するようになったら `sources.researchmap.enabled: false` にして、エクスポート運用に切り替える
 （API とエクスポートは同じ ID を使うので、切り替えても重複しない）。
 
-## 6. 検索エンジン（SEO）
+## 6. 検索エンジン（SEO）と AI 検索（GEO）
 
 `build` は公開データだけから次を生成する（`site.base_url` が必要）。
 
 - 各ページの title / meta description / canonical / hreflang（`x-default` は既定言語）/ Open Graph
 - Home に schema.org `ProfilePage` + `Person` の JSON-LD（所属、研究分野・キーワード、`sameAs` に ORCID・researchmap・Google Scholar・GitHub・プロフィールのリンク）
 - `sitemap.xml`（言語別 URL の相互参照つき）と `robots.txt`
+- `llms.txt`（llmstxt.org 形式）: AI アシスタント・回答エンジン向けの要約（自己紹介、識別子、研究テーマ、全論文と DOI、ソフトウェア、ページ一覧、日本語の要約）
+- 論文一覧と Software ページに schema.org `ScholarlyArticle` / `SoftwareSourceCode` の JSON-LD（本人の著者欄は Home の `Person` を `@id` で指す）
+
+データワークスペースの `static/` に置いたファイルはサイトのルートにそのまま置かれる（Search Console の確認ファイル、favicon など）。
 
 設定は `site.tagline`（Home の title に名前と並べる一言）と、共有画像 `site.og_image`（既定は最初の研究ハイライトの図）。
 

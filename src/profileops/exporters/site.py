@@ -318,6 +318,7 @@ class SiteBuilder:
         img = site.get("og_image") or next((f"assets/{r['extra']['image']}" for r in secs["highlights"]), None)
         image = img if not img or img.startswith("http") else (seo.absolute(base, img) if base else None)
         ld = None
+        person_id = seo.absolute(base, "#person") if base else None
         if page == "home":
             portrait = prof.get("image")
             if portrait and not str(portrait).startswith("http"):
@@ -329,9 +330,30 @@ class SiteBuilder:
                 "dateModified": self.data.get("updated"),
                 "mainEntity": seo.person(prof, lang, base, same, knows, portrait),
             })
+        elif page == "publications":
+            items = [seo.article(r, lang, person_id, self.is_self) for r in self.publication_records(secs)]
+            ld = seo.json_ld(seo.item_list("CollectionPage", url, lang, person_id, items)) if items else None
+        elif page == "software":
+            items = [seo.software(r, lang, person_id) for g in secs["software"] for r in g["items"]]
+            ld = seo.json_ld(seo.item_list("CollectionPage", url, lang, person_id, items)) if items else None
         return {"title": title, "description": desc, "url": url, "alternates": alts, "image": image,
                 "site_name": name, "locale": seo.LOCALES.get(lang, lang),
                 "locale_alt": [seo.LOCALES.get(c, c) for c in self.langs if c != lang], "jsonld": ld}
+
+    def is_self(self, name: str) -> bool:
+        return normalize.name_key(name) in self.self_keys
+
+    @staticmethod
+    def publication_records(secs: dict[str, Any]) -> list[dict[str, Any]]:
+        """Publications in page order (journal, preprints, books, other, theses), each once."""
+        seen: set[str] = set()
+        out = []
+        for key in ("journal", "preprints", "books", "other_pubs", "theses"):
+            for r in secs.get(key) or []:
+                if r["id"] not in seen:
+                    seen.add(r["id"])
+                    out.append(r)
+        return out
 
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
@@ -372,12 +394,17 @@ class SiteBuilder:
         }
 
     # ------------------------------------------------------------------ build
-    def build(self, out: Path, assets: Path | None = None) -> list[Path]:
+    def build(self, out: Path, assets: Path | None = None, static: Path | None = None) -> list[Path]:
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
+        if static is not None and static.is_dir():
+            # Files served as-is at the site root (search-engine verification, favicon, ...).
+            # Copied first, so a generated file of the same name wins.
+            shutil.copytree(static, out, dirs_exist_ok=True)
         written = []
         secs = self.sections()
+        contexts: dict[str, dict[str, Any]] = {}
         for lang in self.langs:
             base = out if lang == self.default_lang else out / lang
             base.mkdir(parents=True, exist_ok=True)
@@ -388,6 +415,7 @@ class SiteBuilder:
                 "asset": "" if lang == self.default_lang else "../",
                 **self.ctx_helpers(lang),
             }
+            contexts[lang] = ctx
             for page in self.pages:
                 tpl = self.env.get_template(f"{page}.html")
                 path = base / PAGE_FILES[page]
@@ -410,6 +438,25 @@ class SiteBuilder:
             written.append(out / "sitemap.xml")
         (out / "robots.txt").write_text(seo.robots(base_url), encoding="utf-8", newline="\n")
         written.append(out / "robots.txt")
+        # llms.txt (llmstxt.org): a plain summary for AI assistants and answer engines.
+        llm_lang = "en" if "en" in contexts else self.default_lang
+        ctx = contexts[llm_lang]
+        ja = None
+        if "ja" in contexts and llm_lang != "ja":
+            prof = ctx["profile"]
+            aff = (prof.get("affiliations") or [{}])[0]
+            ja = {"name": model.text(prof.get("name"), "ja"),
+                  "affiliation": " ".join(x for x in (model.text(aff.get(k), "ja") for k in
+                                                      ("organization", "section", "job")) if x),
+                  "bio": seo.plain(model.text(prof.get("bio"), "ja"))}
+        text = self.env.get_template("llms.txt").render(
+            page="home", url=lambda page, code=llm_lang: seo.absolute(
+                base_url, seo.page_path(PAGE_FILES[page], code, self.default_lang)),
+            plain=seo.plain, names=lambda r: ", ".join(model.authors_list(r, llm_lang)),
+            pubs=self.publication_records(secs), links=profile_links(ctx["profile"], llm_lang, base_url), ja=ja,
+            **ctx)
+        (out / "llms.txt").write_text(re.sub(r"\n{3,}", "\n\n", text).strip() + "\n", encoding="utf-8", newline="\n")
+        written.append(out / "llms.txt")
         if assets is not None and assets.is_dir():
             # Public media (figures etc.) kept in the data workspace under assets/.
             shutil.copytree(assets, out / "assets", dirs_exist_ok=True)
