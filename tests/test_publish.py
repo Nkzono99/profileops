@@ -149,7 +149,7 @@ def test_theme_figures_software_order_and_links(ws):
     home = (site / "index.html").read_text(encoding="utf-8")
     assert 'src="assets/research/cave.jpg"' in home and "CC BY 4.0" in home
     assert 'src="../assets/research/cave.jpg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
-    sw = (site / "software.html").read_text(encoding="utf-8")
+    sw = (site / "software.html").read_text(encoding="utf-8").split("<main", 1)[1]
     assert sw.index("sw-c-main") < sw.index("sw-b-new") < sw.index("sw-a-old")
     assert 'class="sw-group"' in sw and "toc" not in sw  # a single unnamed group
 
@@ -158,7 +158,7 @@ def test_theme_figures_software_order_and_links(ws):
         {"title": {"en": "Empty"}, "items": ["nothing"]},
     ]
     res = pipeline.build(ws)
-    sw = (site / "software.html").read_text(encoding="utf-8")
+    sw = (site / "software.html").read_text(encoding="utf-8").split("<main", 1)[1]
     assert sw.index("<h2>Libraries</h2>") < sw.index("sw-d-lib") < sw.index("<h2>Other</h2>") < sw.index("sw-c-main")
     assert ">Empty<" not in sw and 'href="#libraries"' in sw
     assert "<h2>ライブラリ</h2>" in (site / "ja" / "software.html").read_text(encoding="utf-8")
@@ -166,3 +166,34 @@ def test_theme_figures_software_order_and_links(ws):
     assert contact.count("orcid.org/0000-0002-1825-0097") == 1
     assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact
     assert '<a href="https://example.github.io/ja/">' not in contact
+
+
+def test_seo_metadata_sitemap_and_json_ld(ws):
+    import re
+
+    import_file(ws, EXPORT)
+    ws.config["site"]["tagline"] = {"en": "Space plasma physics", "ja": "宇宙プラズマ物理"}
+    ws.config["site"]["google_site_verification"] = "tok123"
+    res = pipeline.build(ws)
+    assert not res.leaks
+    site = res.out / "site"
+    home = (site / "index.html").read_text(encoding="utf-8")
+    assert "<title>Taro Kenkyu (研究 太郎) | Space plasma physics</title>" in home
+    assert '<link rel="canonical" href="https://example.github.io/">' in home
+    assert '<link rel="alternate" hreflang="ja" href="https://example.github.io/ja/">' in home
+    assert '<link rel="alternate" hreflang="x-default" href="https://example.github.io/">' in home
+    assert '<meta name="google-site-verification" content="tok123">' in home
+    assert '<meta property="og:locale" content="en_US">' in home
+    ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S).group(1))
+    person = ld["mainEntity"]
+    assert ld["@type"] == "ProfilePage" and person["@type"] == "Person"
+    assert person["name"] == "Taro Kenkyu" and "研究 太郎" in person["alternateName"]
+    assert person["@id"] == "https://example.github.io/#person"
+    assert any("orcid.org" in u for u in person["sameAs"])
+    ja = (site / "ja" / "research.html").read_text(encoding="utf-8")
+    assert '<link rel="canonical" href="https://example.github.io/ja/research.html">' in ja
+    assert "<title>研究 | 研究 太郎</title>" in ja and "application/ld+json" not in ja
+    sm = (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert sm.count("<url>") == 2 * 8
+    assert "<loc>https://example.github.io/ja/software.html</loc>" in sm
+    assert "Sitemap: https://example.github.io/sitemap.xml" in (site / "robots.txt").read_text(encoding="utf-8")

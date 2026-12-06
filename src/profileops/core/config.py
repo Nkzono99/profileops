@@ -25,6 +25,10 @@ DEFAULTS: dict[str, Any] = {
     "site": {
         "base_url": "",
         "title": {"en": "", "ja": ""},
+        # SEO: shown after the name in the home page title, e.g. {en: "Space plasma physics"}.
+        "tagline": {"en": "", "ja": ""},
+        "og_image": "",                  # share image (path under assets/ or URL); default: first highlight
+        "google_site_verification": "",  # Search Console "HTML tag" verification token
         "langs": ["en", "ja"],
         "default_lang": "en",
         "pages": ["home", "research", "publications", "presentations", "software", "cv", "news", "contact"],

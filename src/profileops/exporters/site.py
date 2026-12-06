@@ -20,6 +20,7 @@ from markupsafe import Markup
 
 from ..core import model, normalize
 from ..core.match import is_preprint
+from . import seo
 
 LABELS: dict[str, dict[str, str]] = {
     "home": {"en": "Home", "ja": "ホーム"},
@@ -283,6 +284,55 @@ class SiteBuilder:
             groups.append({"title": LABELS["other_software"] if groups else None, "id": "other", "items": rest})
         return groups
 
+    def page_meta(self, page: str, lang: str, secs: dict[str, Any], h: dict[str, Any]) -> dict[str, Any]:
+        """Title, description, canonical/hreflang URLs, share image and JSON-LD of one page."""
+        site = self.data.get("site") or {}
+        base = site.get("base_url") or ""
+        prof = self.data.get("profile") or {}
+        t, label = h["t"], h["label"]
+        name = t(prof.get("name")) or t(site.get("title"))
+        other = [v for k, v in sorted((prof.get("name") or {}).items()) if k != lang and v and v != name]
+        tagline = t(site.get("tagline"))
+        aff = (prof.get("affiliations") or [{}])[0]
+        affil = ", ".join(x for x in (t(aff.get("job")), t(aff.get("section")), t(aff.get("organization"))) if x)
+        if page == "home":
+            title = name + (f" ({other[0]})" if other else "") + (f" | {tagline}" if tagline else "")
+            # Japanese shows fewer characters in search results.
+            desc = seo.plain(t(prof.get("bio")), 110 if lang == "ja" else 160) or " — ".join(x for x in (name, affil) if x)
+        else:
+            title = f"{label(page)} | {name}"
+            items = []
+            if page == "research":
+                items = [t(r.get("title")) for r in secs["themes"]]
+            elif page == "software":
+                items = [t(r.get("title")) for g in secs["software"] for r in g["items"]]
+            lead = f"{label(page)} — {name}" + (f" ({affil})" if affil else "")
+            tail = ("、" if lang == "ja" else ", ").join(items) if items else tagline
+            desc = seo.plain(f"{lead}: {tail}" if tail else lead, 130 if lang == "ja" else 200)
+        f = PAGE_FILES[page]
+        url = seo.absolute(base, seo.page_path(f, lang, self.default_lang)) if base else None
+        alts = {}
+        if base and len(self.langs) > 1:
+            alts = {code: seo.absolute(base, seo.page_path(f, code, self.default_lang)) for code in self.langs}
+            alts["x-default"] = alts[self.default_lang]
+        img = site.get("og_image") or next((f"assets/{r['extra']['image']}" for r in secs["highlights"]), None)
+        image = img if not img or img.startswith("http") else (seo.absolute(base, img) if base else None)
+        ld = None
+        if page == "home":
+            portrait = prof.get("image")
+            if portrait and not str(portrait).startswith("http"):
+                portrait = seo.absolute(base, portrait) if base else None
+            knows = [t(r.get("title")) for r in secs["areas"] + secs["keywords"] if t(r.get("title"))]
+            same = [u for u, _ in profile_links(prof, lang, base)]
+            ld = seo.json_ld({
+                "@context": "https://schema.org", "@type": "ProfilePage", "url": url, "inLanguage": lang,
+                "dateModified": self.data.get("updated"),
+                "mainEntity": seo.person(prof, lang, base, same, knows, portrait),
+            })
+        return {"title": title, "description": desc, "url": url, "alternates": alts, "image": image,
+                "site_name": name, "locale": seo.LOCALES.get(lang, lang),
+                "locale_alt": [seo.LOCALES.get(c, c) for c in self.langs if c != lang], "jsonld": ld}
+
     def sections(self) -> dict[str, Any]:
         pubs = self.by_kind("publication")
         pre = [r for r in pubs + self.by_kind("misc") if is_preprint(r)]
@@ -341,8 +391,25 @@ class SiteBuilder:
             for page in self.pages:
                 tpl = self.env.get_template(f"{page}.html")
                 path = base / PAGE_FILES[page]
-                path.write_text(tpl.render(page=page, **ctx), encoding="utf-8", newline="\n")
+                meta = self.page_meta(page, lang, secs, ctx)
+                path.write_text(tpl.render(page=page, meta=meta, **ctx), encoding="utf-8", newline="\n")
                 written.append(path)
+        base_url = (self.data.get("site") or {}).get("base_url") or ""
+        if base_url:
+            urls = []
+            for page in self.pages:
+                f = PAGE_FILES[page]
+                alts = {code: seo.absolute(base_url, seo.page_path(f, code, self.default_lang)) for code in self.langs}
+                if len(self.langs) > 1:
+                    alts["x-default"] = alts[self.default_lang]
+                else:
+                    alts = {}
+                for code in self.langs:
+                    urls.append((seo.absolute(base_url, seo.page_path(f, code, self.default_lang)), alts))
+            (out / "sitemap.xml").write_text(seo.sitemap(urls, self.data.get("updated")), encoding="utf-8", newline="\n")
+            written.append(out / "sitemap.xml")
+        (out / "robots.txt").write_text(seo.robots(base_url), encoding="utf-8", newline="\n")
+        written.append(out / "robots.txt")
         if assets is not None and assets.is_dir():
             # Public media (figures etc.) kept in the data workspace under assets/.
             shutil.copytree(assets, out / "assets", dirs_exist_ok=True)

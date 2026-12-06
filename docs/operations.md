@@ -85,7 +85,23 @@ researchmap の公開 API（`api.researchmap.jp/<permalink>`）は認証なし�
 API が恒久的に失敗するようになったら `sources.researchmap.enabled: false` にして、エクスポート運用に切り替える
 （API とエクスポートは同じ ID を使うので、切り替えても重複しない）。
 
-## 6. 障害時
+## 6. 検索エンジン（SEO）
+
+`build` は公開データだけから次を生成する（`site.base_url` が必要）。
+
+- 各ページの title / meta description / canonical / hreflang（`x-default` は既定言語）/ Open Graph
+- Home に schema.org `ProfilePage` + `Person` の JSON-LD（所属、研究分野・キーワード、`sameAs` に ORCID・researchmap・Google Scholar・GitHub・プロフィールのリンク）
+- `sitemap.xml`（言語別 URL の相互参照つき）と `robots.txt`
+
+設定は `site.tagline`（Home の title に名前と並べる一言）と、共有画像 `site.og_image`（既定は最初の研究ハイライトの図）。
+
+Google Search Console への登録（初回だけ手動）:
+
+1. https://search.google.com/search-console で「URL プレフィックス」に `site.base_url` を入れる。
+2. 確認方法「HTML タグ」の `content="..."` の値を `site.google_site_verification` に入れて push し、デプロイ後に「確認」。
+3. 「サイトマップ」に `sitemap.xml` を送信する。
+
+## 7. 障害時
 
 - 情報源の取得失敗は他の情報源の処理を止めない。失敗した情報源の既存データは変更されない。
 - `SafetyError`（大量更新・大量消失）は何も変更せずに止まる。内容を確認して `--allow-bulk`。

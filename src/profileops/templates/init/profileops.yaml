@@ -11,6 +11,8 @@ researcher:
 site:
   base_url: ""                 # e.g. https://<name>.github.io/
   title: {en: "", ja: ""}
+  tagline: {en: "", ja: ""}     # SEO: after the name in the home page title, e.g. {en: "Space plasma physics"}
+  google_site_verification: "" # Search Console "HTML tag" token (the content value)
   langs: [en, ja]
   default_lang: en
 

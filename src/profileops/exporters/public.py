@@ -119,7 +119,9 @@ def build_dataset(ws: Workspace, reg: Registry) -> dict[str, Any]:
     data: dict[str, Any] = {
         "schema": "profileops.public/1",
         "site": {"base_url": site.get("base_url", ""), "title": site.get("title"),
-                 "langs": site.get("langs"), "default_lang": site.get("default_lang")},
+                 "langs": site.get("langs"), "default_lang": site.get("default_lang"),
+                 "tagline": site.get("tagline"), "og_image": site.get("og_image"),
+                 "google_site_verification": site.get("google_site_verification")},
         "profile": _public_profile(reg.profile or {}),
         "records": records,
     }
