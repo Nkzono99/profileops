@@ -6,7 +6,7 @@
 <ul class="news-full">
 {% for n in sec.news %}
   <li id="{{ n.id }}">
-    <time>{{ n.date }}</time>
+    <time datetime="{{ n.date }}">{{ n.date }}</time>
     <div>
       {% set link = (n.urls or [none])[0] %}
       <strong>{% if link %}<a href="{{ link }}">{{ t(n.title) }}</a>{% else %}{{ t(n.title) }}{% endif %}</strong>

@@ -122,6 +122,7 @@ PROFILE_ORDER = (
     "degrees",
     "research_fields",
     "bio",
+    "lead",
     "identifiers",
     "contact",
     "links",

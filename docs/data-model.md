@@ -112,3 +112,5 @@ P = 前回取込時の情報源の値、R = Registry の値、C = 今回の情�
 コピーするフィールドも許可リスト（`RECORD_FIELDS`, `PUBLIC_IDENTIFIERS`, `PUBLIC_FLAGS`,
 `publish.extra_fields`）。資金の金額、内部 ID、notes、出所情報は出力しない。
 プロフィールの連絡先は `contact: {email: {value: ..., visibility: public}}` のように明示したものだけ出す。
+`bio` は空行か `</p><p>` で段落に分かれる。`lead: {en: ..., ja: ...}`（手入力のみ、どの取込元も書かない）を
+置くと、Home の自己紹介の前に短いリード文として出る。

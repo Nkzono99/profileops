@@ -130,6 +130,8 @@ def test_theme_figures_software_order_and_links(ws):
                      {"label": "j_global", "url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=1"},
                      {"label": "url", "url": "https://example.github.io/ja/"}]
     prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
+    prof["lead"] = {"en": "Charging of airless bodies, in one line."}
+    prof["bio"] = {"en": "<p>First paragraph.</p><p>Second paragraph.</p>"}
     reg.set_profile(prof)
     base = {"visibility": "public", "verification": "verified", "origin": {"*": "manual"}}
     reg.put({"id": "theme-cave", "kind": "theme", "title": {"en": "Cave plasma"},
@@ -148,6 +150,13 @@ def test_theme_figures_software_order_and_links(ws):
     assert (site / "assets" / "research" / "cave.jpg").exists()
     home = (site / "index.html").read_text(encoding="utf-8")
     assert 'src="assets/research/cave.jpg"' in home and "CC BY 4.0" in home
+    # Lead, then the bio in its paragraphs.
+    assert '<p class="lead">Charging of airless bodies, in one line.</p>' in home
+    assert home.index('class="lead"') < home.index("<p>First paragraph.</p><p>Second paragraph.</p>")
+    # Highlight: image, title, summary, source, in one figure.
+    hl = home.split('<article class="highlight">', 1)[1].split("</article>", 1)[0]
+    assert (hl.index('class="highlight-media"') < hl.index("Cave plasma") < hl.index("Charging in caves.")
+            < hl.index('class="credit"') < hl.index("From Kenkyu (2025)"))
     assert 'src="../assets/research/cave.jpg"' in (site / "ja" / "index.html").read_text(encoding="utf-8")
     sw = (site / "software.html").read_text(encoding="utf-8").split("<main", 1)[1]
     assert sw.index("sw-c-main") < sw.index("sw-b-new") < sw.index("sw-a-old")
@@ -250,6 +259,7 @@ def test_news_derived_from_records_with_override_and_feed(ws):
     site = res.out / "site"
     page = (site / "news.html").read_text(encoding="utf-8")
     assert f'id="news-{paper["id"]}"' in page
+    assert '<time datetime="' in page and '<time datetime="' in (site / "index.html").read_text(encoding="utf-8")
     assert "Paper published in Journal of Fictional Geophysics" in page
     assert "論文が Journal of Fictional Geophysics に掲載されました" in (site / "ja" / "news.html").read_text(encoding="utf-8")
     feed = ET.fromstring((site / "news.xml").read_text(encoding="utf-8"))

@@ -20,18 +20,29 @@
   </div>
 </section>
 
-{% if profile.bio %}<section class="bio">{{ profile.bio[lang] | default(t(profile.bio)) | textblock }}</section>{% endif %}
+{% if profile.lead or profile.bio %}
+<section class="bio">
+  {% if profile.lead %}<p class="lead">{{ t(profile.lead) }}</p>{% endif %}
+  {% if profile.bio %}{{ profile.bio[lang] | default(t(profile.bio)) | textblock }}{% endif %}
+</section>
+{% endif %}
 
 {% if sec.highlights %}
 <section class="highlights">
   <h2>{{ label('highlights') }}</h2>
   <div class="highlight-grid">
   {% for th in sec.highlights %}
+    {% set ex = th.extra or {} %}
+    {% set href = page_url('research') ~ '#' ~ th.id %}
     <article class="highlight">
-      {{ m.figure(th, page_url('research') ~ '#' ~ th.id) }}
-      <h3><a href="{{ page_url('research') }}#{{ th.id }}">{{ t(th.title) }}</a></h3>
-      {% set ex = th.extra or {} %}
-      {% if ex.summary %}<p>{{ t(ex.summary) if ex.summary is mapping else ex.summary }}</p>{% endif %}
+      <figure>
+        {% if ex.image %}<a class="highlight-media" href="{{ href }}"><img src="{{ asset }}assets/{{ ex.image }}" alt="{{ t(ex.image_alt) if ex.image_alt is mapping else (ex.image_alt or t(th.title)) }}" loading="lazy"></a>{% endif %}
+        <figcaption>
+          <h3><a href="{{ href }}">{{ t(th.title) }}</a></h3>
+          {% if ex.summary %}<p class="summary">{{ t(ex.summary) if ex.summary is mapping else ex.summary }}</p>{% endif %}
+          {% if ex.credit %}<p class="credit">{{ m.credit(ex) }}</p>{% endif %}
+        </figcaption>
+      </figure>
     </article>
   {% endfor %}
   </div>
@@ -48,7 +59,7 @@
 {% if sec.news %}
 <section>
   <h2>{{ label('recent_news') }}</h2>
-  <ul class="news">{% for n in sec.news[:5] %}<li><time>{{ n.date }}</time> <a href="{{ page_url('news') }}#{{ n.id }}">{{ t(n.title) }}</a></li>{% endfor %}</ul>
+  <ul class="news">{% for n in sec.news[:5] %}<li><time datetime="{{ n.date }}">{{ n.date }}</time><a href="{{ page_url('news') }}#{{ n.id }}">{{ t(n.title) }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
 

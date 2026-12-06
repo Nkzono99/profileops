@@ -27,7 +27,7 @@ RECORD_FIELDS = ("id", "kind", "subtype", "status", "title", "authors", "date", 
 PUBLIC_IDENTIFIERS = ("doi", "arxiv", "isbn", "github", "grant_number", "zenodo")
 PUBLIC_FLAGS = ("refereed", "invited", "international", "international_collaboration",
                 "open_access", "major")
-PROFILE_FIELDS = ("name", "name_kana", "affiliations", "degrees", "research_fields", "bio",
+PROFILE_FIELDS = ("name", "name_kana", "affiliations", "degrees", "research_fields", "bio", "lead",
                   "links", "image")
 PROFILE_IDENTIFIERS = ("orcid", "researchmap", "researcher_id", "google_scholar", "github",
                        "kaken", "scopus_author_id")
