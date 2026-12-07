@@ -17,6 +17,11 @@
 データリポジトリの GitHub Actions が毎日 `profileops run` を実行し、Registry の変更をコミットし、
 `build/site` を公開サイトリポジトリへデプロイする。公開側には生成済み HTML/JSON しか置かない。
 
+独自ドメインで公開するときは、データワークスペースの `static/CNAME` にドメイン名を 1 行で書き
+（`static/` はサイトの直下にそのままコピーされる）、`site.base_url` をそのドメインにする。
+それまでの `https://<name>.github.io/` は `site.aliases` に入れておくと、プロフィールのリンクに残っていても
+外部リンクとして並ばない。
+
 ## インストール
 
 ```bash

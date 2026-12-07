@@ -24,6 +24,9 @@ DEFAULTS: dict[str, Any] = {
     },
     "site": {
         "base_url": "",
+        # Other addresses of this same site (e.g. the github.io URL after moving to a custom
+        # domain): profile links to them are not listed as external links.
+        "aliases": [],
         "title": {"en": "", "ja": ""},
         # SEO: shown after the name in the home page title, e.g. {en: "Space plasma physics"}.
         "tagline": {"en": "", "ja": ""},

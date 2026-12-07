@@ -109,8 +109,11 @@ ID_URLS = {
 }
 
 
-def profile_links(profile: dict[str, Any], lang: str, own: str = "", short: bool = False) -> list[tuple[str, str]]:
+def profile_links(profile: dict[str, Any], lang: str, own: str | list[str] = "",
+                  short: bool = False) -> list[tuple[str, str]]:
     """Identifier links first, then profile.links, without repeating a URL or linking to this site.
+
+    own: this site's URL, or a list of its URLs (base_url and aliases).
 
     short: service names only ("ORCID", not "ORCID: 0000-..."), for a compact row of links.
     """
@@ -119,12 +122,12 @@ def profile_links(profile: dict[str, Any], lang: str, own: str = "", short: bool
     def norm(url: str) -> str:
         return url.strip().rstrip("/").lower().removeprefix("https://").removeprefix("http://")
 
-    home = norm(own)
+    homes = [norm(u) for u in ([own] if isinstance(own, str) else own) if u]
     seen: set[str] = set()
 
     def add(url: str, label: str) -> None:
         key = norm(url)
-        if home and (key == home or key.startswith(home + "/")):
+        if any(key == home or key.startswith(home + "/") for home in homes):
             return
         if url and key not in seen:
             seen.add(key)
@@ -276,8 +279,7 @@ class SiteBuilder:
         return {"t": t, "label": label, "role": role, "authors": authors, "period": period, "cite": cite,
                 "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year,
                 "years": years, "career_line": career_line,
-                "profile_links": lambda p, short=False: profile_links(
-                    p or {}, lang, (self.cfg.get("site") or {}).get("base_url", ""), short)}
+                "profile_links": lambda p, short=False: profile_links(p or {}, lang, self.own_urls(), short)}
 
     def software_groups(self) -> list[dict[str, Any]]:
         """Software in the groups of `site.software_groups`, in the listed order.
@@ -351,7 +353,7 @@ class SiteBuilder:
             if portrait and not str(portrait).startswith("http"):
                 portrait = seo.absolute(base, portrait) if base else None
             knows = [t(r.get("title")) for r in secs["areas"] + secs["keywords"] if t(r.get("title"))]
-            same = [u for u, _ in profile_links(prof, lang, base)]
+            same = [u for u, _ in profile_links(prof, lang, self.own_urls())]
             page_node = {
                 "@type": "ProfilePage", "url": url, "inLanguage": lang,
                 "dateModified": self.data.get("updated_at") or None,
@@ -375,6 +377,11 @@ class SiteBuilder:
         return {"title": title, "description": desc, "url": url, "alternates": alts, "image": image,
                 "site_name": name, "locale": seo.LOCALES.get(lang, lang),
                 "locale_alt": [seo.LOCALES.get(c, c) for c in self.langs if c != lang], "jsonld": ld}
+
+    def own_urls(self) -> list[str]:
+        """Addresses of this site: base_url and site.aliases."""
+        site = self.cfg.get("site") or {}
+        return [u for u in [site.get("base_url") or "", *(site.get("aliases") or [])] if u]
 
     def is_self(self, name: str) -> bool:
         return normalize.name_key(name) in self.self_keys
@@ -513,7 +520,7 @@ class SiteBuilder:
             page="home", url=lambda page, code=llm_lang: seo.absolute(
                 base_url, seo.page_path(PAGE_FILES[page], code, self.default_lang)),
             plain=seo.plain, names=lambda r: ", ".join(model.authors_list(r, llm_lang)),
-            pubs=self.publication_records(secs), links=profile_links(ctx["profile"], llm_lang, base_url), ja=ja,
+            pubs=self.publication_records(secs), links=profile_links(ctx["profile"], llm_lang, self.own_urls()), ja=ja,
             **ctx)
         (out / "llms.txt").write_text(re.sub(r"\n{3,}", "\n\n", text).strip() + "\n", encoding="utf-8", newline="\n")
         written.append(out / "llms.txt")

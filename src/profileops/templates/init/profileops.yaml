@@ -10,6 +10,7 @@ researcher:
 
 site:
   base_url: ""                 # e.g. https://<name>.github.io/
+  aliases: []                  # other URLs of this site, e.g. the old github.io one after a domain move
   title: {en: "", ja: ""}
   tagline: {en: "", ja: ""}     # SEO: after the name in the home page title, e.g. {en: "Space plasma physics"}
   google_site_verification: "" # Search Console "HTML tag" token (the content value)

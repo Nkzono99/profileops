@@ -200,6 +200,15 @@ def test_theme_figures_software_order_and_links(ws):
     assert contact.count("orcid.org/0000-0002-1825-0097") == 1
     assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact
     assert '<a href="https://example.github.io/ja/">' not in contact
+    # After a move to a custom domain the old address is an alias, still not an external link.
+    ws.config["site"]["base_url"] = "https://taro.example.com/"
+    pipeline.build(ws)
+    assert '<a href="https://example.github.io/ja/">' in (site / "contact.html").read_text(encoding="utf-8")
+    ws.config["site"]["aliases"] = ["https://example.github.io"]
+    pipeline.build(ws)
+    contact = (site / "contact.html").read_text(encoding="utf-8")
+    assert '<a href="https://example.github.io/ja/">' not in contact
+    assert '<link rel="canonical" href="https://taro.example.com/contact.html">' in contact
 
 
 def test_seo_metadata_sitemap_and_json_ld(ws):
