@@ -21,8 +21,12 @@
   <dt>{{ label('affiliation') }}</dt>
   <dd>
     {% for a in affs %}
-    {% set parts = [t(a.organization), t(a.section), t(a.job)] | select | list %}
-    <p class="affiliation">{{ parts | join(' ') if lang == 'ja' else parts | reverse | join(', ') }}</p>
+    {# Organization, unit, position; organization_url / section_url make that part a link. #}
+    {% set parts = [] %}
+    {% for text, url in [(t(a.organization), a.organization_url), (t(a.section), a.section_url), (t(a.job), none)] %}
+    {% if text %}{% set _ = parts.append((text, t(url) if url is mapping else url)) %}{% endif %}
+    {% endfor %}
+    <p class="affiliation">{% for text, url in (parts if lang == 'ja' else parts | reverse) %}{% if url %}<a href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% if not loop.last %}{{ ' ' if lang == 'ja' else ', ' }}{% endif %}{% endfor %}</p>
     {% if a.lab %}{% set lab_url = t(a.url) if a.url is mapping else a.url %}
     <p class="lab">{% if lab_url %}<a href="{{ lab_url }}">{{ t(a.lab) }}</a>{% else %}{{ t(a.lab) }}{% endif %}</p>
     {% endif %}

@@ -132,6 +132,8 @@ def test_theme_figures_software_order_and_links(ws):
     prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
     prof["lead"] = {"en": "Charging of airless bodies, in one line."}
     prof["affiliations"] = [{"organization": {"en": "Fictional University", "ja": "架空大学"},
+                             "section": {"en": "School of Science", "ja": "理学部"},
+                             "section_url": "https://sci.example.org/",
                              "job": {"en": "Assistant Professor", "ja": "助教"},
                              "lab": {"en": "Plasma Lab", "ja": "プラズマ研究室"},
                              "url": {"en": "https://lab.example.org/en/", "ja": "https://lab.example.org/"}}]
@@ -160,7 +162,8 @@ def test_theme_figures_software_order_and_links(ws):
     # At a glance, before the bio: fields, short links, email, career (latest first, with years).
     facts = home.split('<dl class="facts">', 1)[1].split("</dl>", 1)[0]
     assert facts.index("<dt>Affiliation</dt>") < facts.index("<dt>Research areas</dt>")
-    assert "Assistant Professor, Fictional University" in facts
+    assert ('<p class="affiliation">Assistant Professor, <a href="https://sci.example.org/">School of Science</a>, '
+            'Fictional University</p>') in facts
     assert '<a href="https://lab.example.org/en/">Plasma Lab</a>' in facts
     assert '<p class="fields">Space plasma, Particle simulation</p>' in facts
     assert '>ORCID</a>' in facts and "ORCID: 0000" not in facts and "J-GLOBAL" in facts
@@ -174,7 +177,7 @@ def test_theme_figures_software_order_and_links(ws):
     assert f"<span>© {year} Taro Kenkyu</span>" in home
     ja_home = (site / "ja" / "index.html").read_text(encoding="utf-8")
     assert "2020 – 現在" in ja_home and "<dt>略歴</dt>" in ja_home
-    assert "架空大学 助教" in ja_home and '<a href="https://lab.example.org/">プラズマ研究室</a>' in ja_home
+    assert '架空大学 <a href="https://sci.example.org/">理学部</a> 助教' in ja_home and '<a href="https://lab.example.org/">プラズマ研究室</a>' in ja_home
     # Highlight: image, title, summary, source, in one figure.
     hl = home.split('<article class="highlight">', 1)[1].split("</article>", 1)[0]
     assert (hl.index('class="highlight-media"') < hl.index("Cave plasma") < hl.index("Charging in caves.")
