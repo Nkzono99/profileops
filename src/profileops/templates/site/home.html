@@ -13,7 +13,8 @@
 
 {% set fields = sec.areas + sec.keywords %}
 {% set plinks = profile_links(profile, True) %}
-{% set email = (profile.contact or {}).email %}
+{% set contact = profile.contact or {} %}
+{% set email = contact.email or contact.affiliation_email %}
 {% set affs = profile.affiliations or [] %}
 {% if affs or fields or plinks or email or sec.career %}
 <dl class="facts">
@@ -43,7 +44,7 @@
   {% endif %}
   {% if email %}
   <dt>{{ label('email') }}</dt>
-  <dd><a href="mailto:{{ email }}">{{ email }}</a></dd>
+  <dd>{{ m.emails(contact) }}</dd>
   {% endif %}
   {% if sec.career %}
   <dt>{{ label('career') }}</dt>

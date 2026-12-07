@@ -71,6 +71,7 @@ LABELS: dict[str, dict[str, str]] = {
     "career": {"en": "Career", "ja": "略歴"},
     "full_cv": {"en": "Full CV", "ja": "経歴の詳細"},
     "email": {"en": "Email", "ja": "メール"},
+    "affiliation_note": {"en": "(affiliation)", "ja": "（所属）"},
     "address": {"en": "Address", "ja": "所在地"},
     "data": {"en": "Data", "ja": "データ"},
     "role_principal_investigator": {"en": "Principal investigator", "ja": "研究代表者"},

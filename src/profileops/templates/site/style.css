@@ -66,6 +66,7 @@ h3.year { font-size: .95rem; color: var(--accent); margin: 24px 0 4px; font-vari
 .career li { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 2px 14px; padding: 3px 0; }
 .career .when { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 1px; }
 .facts .more { margin: 6px 0 0; font-size: .92rem; }
+.note { color: var(--muted); font-size: .9em; }
 .bio p { margin: 0 0 14px; }
 .list { list-style: none; padding: 0; margin: 0; }
 .item { padding: 10px 0; border-bottom: 1px dashed var(--line); display: flex; flex-direction: column; }

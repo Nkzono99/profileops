@@ -67,6 +67,12 @@
 {%- if ex.credit_url %}<a href="{{ ex.credit_url }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% if ex.license %} · {{ ex.license }}{% endif %}
 {%- endmacro %}
 
+{# Personal address first, then the one at the affiliation (contact.affiliation_email), each a mail link. #}
+{% macro emails(c) -%}
+{%- if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}
+{%- if c.affiliation_email %}{% if c.email %}<br>{% endif %}<a href="mailto:{{ c.affiliation_email }}">{{ c.affiliation_email }}</a>{{ ' ' if lang != 'ja' }}<span class="note">{{ label('affiliation_note') }}</span>{% endif %}
+{%- endmacro %}
+
 {% macro publist(items, heading) %}
 {% if items %}
 <section>

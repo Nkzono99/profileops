@@ -6,7 +6,8 @@
   <div>
     <h1>{{ t(profile.name) }}</h1>
     {% for a in profile.affiliations or [] %}<p class="affiliation">{% if a.job %}{{ t(a.job) }}, {% endif %}{% if a.section %}{{ t(a.section) }}, {% endif %}{{ t(a.organization) }}</p>{% endfor %}
-    {% if profile.contact and profile.contact.email %}<p>{{ profile.contact.email }}</p>{% endif %}
+    {% set c = profile.contact or {} %}
+    {% if c.email or c.affiliation_email %}<p>{{ [c.email, c.affiliation_email] | select | join(' · ') }}</p>{% endif %}
     {% if profile.identifiers and profile.identifiers.orcid %}<p>ORCID: {{ profile.identifiers.orcid }}</p>{% endif %}
   </div>
   <button class="print-link no-print" type="button" onclick="window.print()">

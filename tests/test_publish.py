@@ -129,7 +129,8 @@ def test_theme_figures_software_order_and_links(ws):
     prof["links"] = [{"label": "orcid", "url": "https://orcid.org/0000-0002-1825-0097/"},
                      {"label": "j_global", "url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=1"},
                      {"label": "url", "url": "https://example.github.io/ja/"}]
-    prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
+    prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"},
+                       "affiliation_email": {"value": "kenkyu@fictional-u.example", "visibility": "public"}}
     prof["lead"] = {"en": "Charging of airless bodies, in one line."}
     prof["affiliations"] = [{"organization": {"en": "Fictional University", "ja": "架空大学"},
                              "section": {"en": "School of Science", "ja": "理学部"},
@@ -168,6 +169,8 @@ def test_theme_figures_software_order_and_links(ws):
     assert '<p class="fields">Space plasma, Particle simulation</p>' in facts
     assert '>ORCID</a>' in facts and "ORCID: 0000" not in facts and "J-GLOBAL" in facts
     assert "mailto:taro@example.org" in facts
+    assert facts.index("mailto:taro@example.org") < facts.index("mailto:kenkyu@fictional-u.example")
+    assert '<span class="note">(affiliation)</span>' in facts
     career = facts.split('<ul class="career">', 1)[1]
     assert career.index("2020 – present") < career.index("Assistant Professor, Graduate School of Science, "
                                                          "Fictional University") < career.index("2015 – 2020")
@@ -199,6 +202,8 @@ def test_theme_figures_software_order_and_links(ws):
     contact = (site / "contact.html").read_text(encoding="utf-8")
     assert contact.count("orcid.org/0000-0002-1825-0097") == 1
     assert "J-GLOBAL" in contact and "mailto:taro@example.org" in contact
+    assert "mailto:kenkyu@fictional-u.example" in contact and "<dt>affiliation_email</dt>" not in contact
+    assert "taro@example.org · kenkyu@fictional-u.example" in (site / "cv.html").read_text(encoding="utf-8")
     assert '<a href="https://example.github.io/ja/">' not in contact
     # After a move to a custom domain the old address is an alias, still not an external link.
     ws.config["site"]["base_url"] = "https://taro.example.com/"

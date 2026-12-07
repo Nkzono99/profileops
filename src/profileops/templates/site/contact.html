@@ -7,9 +7,9 @@
   {% for a in profile.affiliations or [] %}
   <dt>{{ t(a.organization) }}</dt><dd>{% if a.section %}{{ t(a.section) }}{% endif %}{% if a.job %}<br>{{ t(a.job) }}{% endif %}</dd>
   {% endfor %}
-  {% if c.email %}<dt>{{ label('email') }}</dt><dd><a href="mailto:{{ c.email }}">{{ c.email }}</a></dd>{% endif %}
+  {% if c.email or c.affiliation_email %}<dt>{{ label('email') }}</dt><dd>{{ m.emails(c) }}</dd>{% endif %}
   {% if c.address %}<dt>{{ label('address') }}</dt><dd>{{ t(c.address) if c.address is mapping else c.address }}</dd>{% endif %}
-  {% for k, v in c.items() %}{% if k not in ['email', 'address'] %}<dt>{{ k }}</dt><dd>{{ t(v) if v is mapping else v }}</dd>{% endif %}{% endfor %}
+  {% for k, v in c.items() %}{% if k not in ['email', 'affiliation_email', 'address'] %}<dt>{{ k }}</dt><dd>{{ t(v) if v is mapping else v }}</dd>{% endif %}{% endfor %}
 </dl>
 {% set plinks = profile_links(profile) %}
 {% if plinks %}
