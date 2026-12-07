@@ -66,6 +66,10 @@ LABELS: dict[str, dict[str, str]] = {
     "more_research": {"en": "More about my research", "ja": "研究内容をもっと見る"},
     "related": {"en": "Related publications", "ja": "関連業績"},
     "links": {"en": "Links", "ja": "リンク"},
+    "about": {"en": "About", "ja": "自己紹介"},
+    "affiliation": {"en": "Affiliation", "ja": "所属"},
+    "career": {"en": "Career", "ja": "略歴"},
+    "full_cv": {"en": "Full CV", "ja": "経歴の詳細"},
     "email": {"en": "Email", "ja": "メール"},
     "address": {"en": "Address", "ja": "所在地"},
     "data": {"en": "Data", "ja": "データ"},
@@ -105,8 +109,11 @@ ID_URLS = {
 }
 
 
-def profile_links(profile: dict[str, Any], lang: str, own: str = "") -> list[tuple[str, str]]:
-    """Identifier links first, then profile.links, without repeating a URL or linking to this site."""
+def profile_links(profile: dict[str, Any], lang: str, own: str = "", short: bool = False) -> list[tuple[str, str]]:
+    """Identifier links first, then profile.links, without repeating a URL or linking to this site.
+
+    short: service names only ("ORCID", not "ORCID: 0000-..."), for a compact row of links.
+    """
     out: list[tuple[str, str]] = []
 
     def norm(url: str) -> str:
@@ -126,7 +133,7 @@ def profile_links(profile: dict[str, Any], lang: str, own: str = "") -> list[tup
     ids = profile.get("identifiers") or {}
     for key, (url, label) in ID_URLS.items():
         if ids.get(key):
-            add(url.format(ids[key]), label.format(ids[key]))
+            add(url.format(ids[key]), LINK_LABELS[key] if short else label.format(ids[key]))
     for link in profile.get("links") or []:
         label = link.get("label")
         label = model.text(label, lang) if isinstance(label, dict) else str(label or link.get("url", ""))
@@ -247,13 +254,30 @@ class SiteBuilder:
                 groups.setdefault(str(r.get("date") or "")[:4] or "—", []).append(r)
             return sorted(groups.items(), key=lambda kv: kv[0], reverse=True)
 
+        def years(rec: dict[str, Any]) -> str:
+            """Years of an appointment or study: "2023 – 2026", "2025 – present"."""
+            d, e = str(rec.get("date") or "")[:4], str(rec.get("end_date") or "")[:4]
+            if d and e:
+                return d if d == e else f"{d} – {e}"
+            return f"{d} – {label('present')}" if d else e
+
+        def career_line(rec: dict[str, Any]) -> str:
+            """Organization, unit and position in one line, in the order each language reads them."""
+            ex = rec.get("extra") or {}
+            parts = [t(rec.get("title"))] + [t(ex[k]) if isinstance(ex[k], dict) else str(ex[k])
+                                             for k in ("department", "section", "course", "job") if ex.get(k)]
+            parts = [p for i, p in enumerate(parts) if p and p not in parts[:i]]
+            return " ".join(parts) if lang == "ja" else ", ".join(reversed(parts))
+
         def role(code: str) -> str:
             key = f"role_{code}"
             return label(key) if key in LABELS else str(code).replace("_", " ")
 
         return {"t": t, "label": label, "role": role, "authors": authors, "period": period, "cite": cite,
                 "doi_url": doi_url, "arxiv_url": arxiv_url, "page_url": page_url, "by_year": by_year,
-                "profile_links": lambda p: profile_links(p or {}, lang, (self.cfg.get("site") or {}).get("base_url", ""))}
+                "years": years, "career_line": career_line,
+                "profile_links": lambda p, short=False: profile_links(
+                    p or {}, lang, (self.cfg.get("site") or {}).get("base_url", ""), short)}
 
     def software_groups(self) -> list[dict[str, Any]]:
         """Software in the groups of `site.software_groups`, in the listed order.
@@ -399,6 +423,10 @@ class SiteBuilder:
             "committees": self.by_kind("committee"),
             "teaching": self.by_kind("teaching"),
             "memberships": self.by_kind("membership"),
+            # Home page career summary: positions and studies, the latest first.
+            "career": sorted(self.by_kind("experience", "education"),
+                             key=lambda r: (str(r.get("date") or ""), str(r.get("end_date") or "9999"), r["id"]),
+                             reverse=True),
             "keywords": self.by_kind("keyword"),
             "areas": self.by_kind("research_area"),
             "selected": [r for r in pubs + self.by_kind("book") if (r.get("flags") or {}).get("major")][:8]

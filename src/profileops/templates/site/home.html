@@ -1,29 +1,60 @@
 {% extends "base.html" %}
 {% import "macros.html" as m with context %}
 {% block content %}
+{# Who this is, at a glance: name, position, fields, links and career, then the prose. #}
 <section class="hero">
   {% if profile.image %}<img class="portrait" src="{{ profile.image }}" alt="{{ t(profile.name) }}">{% endif %}
   <div>
     <h1>{{ t(profile.name) }}</h1>
     {% if lang == 'ja' and profile.name.en %}<p class="alt-name">{{ profile.name.en }}</p>{% elif lang == 'en' and profile.name and profile.name.ja %}<p class="alt-name">{{ profile.name.ja }}</p>{% endif %}
-    {% for a in profile.affiliations or [] %}
-    <p class="affiliation">{% if a.job %}{{ t(a.job) }}, {% endif %}{% if a.section %}{{ t(a.section) }}, {% endif %}{{ t(a.organization) }}</p>
-    {% endfor %}
-    {% if profile.identifiers %}
-    <p class="ids">
-      {% if profile.identifiers.orcid %}<a href="https://orcid.org/{{ profile.identifiers.orcid }}">ORCID</a>{% endif %}
-      {% if profile.identifiers.researchmap %}<a href="https://researchmap.jp/{{ profile.identifiers.researchmap }}">researchmap</a>{% endif %}
-      {% if profile.identifiers.google_scholar %}<a href="https://scholar.google.com/citations?user={{ profile.identifiers.google_scholar }}">Google Scholar</a>{% endif %}
-      {% if profile.identifiers.github %}<a href="https://github.com/{{ profile.identifiers.github }}">GitHub</a>{% endif %}
-    </p>
-    {% endif %}
+    {% if profile.lead %}<p class="lead">{{ t(profile.lead) }}</p>{% endif %}
   </div>
 </section>
 
-{% if profile.lead or profile.bio %}
+{% set fields = sec.areas + sec.keywords %}
+{% set plinks = profile_links(profile, True) %}
+{% set email = (profile.contact or {}).email %}
+{% set affs = profile.affiliations or [] %}
+{% if affs or fields or plinks or email or sec.career %}
+<dl class="facts">
+  {% if affs %}
+  <dt>{{ label('affiliation') }}</dt>
+  <dd>
+    {% for a in affs %}
+    {% set parts = [t(a.organization), t(a.section), t(a.job)] | select | list %}
+    <p class="affiliation">{{ parts | join(' ') if lang == 'ja' else parts | reverse | join(', ') }}</p>
+    {% if a.lab %}{% set lab_url = t(a.url) if a.url is mapping else a.url %}
+    <p class="lab">{% if lab_url %}<a href="{{ lab_url }}">{{ t(a.lab) }}</a>{% else %}{{ t(a.lab) }}{% endif %}</p>
+    {% endif %}
+    {% endfor %}
+  </dd>
+  {% endif %}
+  {% if fields %}
+  <dt>{{ label('areas') }}</dt>
+  <dd><p class="fields">{% for k in fields %}{{ t(k.title) }}{% if not loop.last %}{{ '、' if lang == 'ja' else ', ' }}{% endif %}{% endfor %}</p></dd>
+  {% endif %}
+  {% if plinks %}
+  <dt>{{ label('links') }}</dt>
+  <dd><p class="link-row">{% for url, text in plinks %}<a href="{{ url }}">{{ text }}</a>{% endfor %}</p></dd>
+  {% endif %}
+  {% if email %}
+  <dt>{{ label('email') }}</dt>
+  <dd><a href="mailto:{{ email }}">{{ email }}</a></dd>
+  {% endif %}
+  {% if sec.career %}
+  <dt>{{ label('career') }}</dt>
+  <dd>
+    <ul class="career">{% for r in sec.career %}<li><span class="when">{{ years(r) }}</span><span class="what">{{ career_line(r) }}</span></li>{% endfor %}</ul>
+    {% if 'cv' in pages %}<p class="more"><a href="{{ page_url('cv') }}">{{ label('full_cv') }} →</a></p>{% endif %}
+  </dd>
+  {% endif %}
+</dl>
+{% endif %}
+
+{% if profile.bio %}
 <section class="bio">
-  {% if profile.lead %}<p class="lead">{{ t(profile.lead) }}</p>{% endif %}
-  {% if profile.bio %}{{ profile.bio[lang] | default(t(profile.bio)) | textblock }}{% endif %}
+  <h2>{{ label('about') }}</h2>
+  {{ profile.bio[lang] | default(t(profile.bio)) | textblock }}
 </section>
 {% endif %}
 
@@ -46,13 +77,6 @@
     </article>
   {% endfor %}
   </div>
-</section>
-{% endif %}
-
-{% if sec.keywords %}
-<section>
-  <h2>{{ label('keywords') }}</h2>
-  <p class="chips">{% for k in sec.keywords %}<span class="chip">{{ t(k.title) }}</span>{% endfor %}</p>
 </section>
 {% endif %}
 

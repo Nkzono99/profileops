@@ -70,7 +70,7 @@
 </main>
 <footer class="site-footer">
   <div class="wrap">
-    <span>© {{ name }}</span>
+    <span>©{% if data.updated %} {{ data.updated[:4] }}{% endif %} {{ name }}</span>
     {% if data.updated %}<span>{{ label('updated') }}: {{ data.updated }}</span>{% endif %}
     <span><a href="{{ asset }}data/public.json">{{ label('data') }}</a> · <a href="{{ asset }}data/publications.bib">BibTeX</a></span>
   </div>

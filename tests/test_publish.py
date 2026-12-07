@@ -131,6 +131,10 @@ def test_theme_figures_software_order_and_links(ws):
                      {"label": "url", "url": "https://example.github.io/ja/"}]
     prof["contact"] = {"email": {"value": "taro@example.org", "visibility": "public"}}
     prof["lead"] = {"en": "Charging of airless bodies, in one line."}
+    prof["affiliations"] = [{"organization": {"en": "Fictional University", "ja": "架空大学"},
+                             "job": {"en": "Assistant Professor", "ja": "助教"},
+                             "lab": {"en": "Plasma Lab", "ja": "プラズマ研究室"},
+                             "url": {"en": "https://lab.example.org/en/", "ja": "https://lab.example.org/"}}]
     prof["bio"] = {"en": "<p>First paragraph.</p><p>Second paragraph.</p>"}
     reg.set_profile(prof)
     base = {"visibility": "public", "verification": "verified", "origin": {"*": "manual"}}
@@ -153,6 +157,24 @@ def test_theme_figures_software_order_and_links(ws):
     # Lead, then the bio in its paragraphs.
     assert '<p class="lead">Charging of airless bodies, in one line.</p>' in home
     assert home.index('class="lead"') < home.index("<p>First paragraph.</p><p>Second paragraph.</p>")
+    # At a glance, before the bio: fields, short links, email, career (latest first, with years).
+    facts = home.split('<dl class="facts">', 1)[1].split("</dl>", 1)[0]
+    assert facts.index("<dt>Affiliation</dt>") < facts.index("<dt>Research areas</dt>")
+    assert "Assistant Professor, Fictional University" in facts
+    assert '<a href="https://lab.example.org/en/">Plasma Lab</a>' in facts
+    assert '<p class="fields">Space plasma, Particle simulation</p>' in facts
+    assert '>ORCID</a>' in facts and "ORCID: 0000" not in facts and "J-GLOBAL" in facts
+    assert "mailto:taro@example.org" in facts
+    career = facts.split('<ul class="career">', 1)[1]
+    assert career.index("2020 – present") < career.index("Assistant Professor, Graduate School of Science, "
+                                                         "Fictional University") < career.index("2015 – 2020")
+    assert home.index('<dl class="facts">') < home.index('<section class="bio">')
+    import re
+    year = re.search(r"Last updated: (\d{4})-", home).group(1)
+    assert f"<span>© {year} Taro Kenkyu</span>" in home
+    ja_home = (site / "ja" / "index.html").read_text(encoding="utf-8")
+    assert "2020 – 現在" in ja_home and "<dt>略歴</dt>" in ja_home
+    assert "架空大学 助教" in ja_home and '<a href="https://lab.example.org/">プラズマ研究室</a>' in ja_home
     # Highlight: image, title, summary, source, in one figure.
     hl = home.split('<article class="highlight">', 1)[1].split("</article>", 1)[0]
     assert (hl.index('class="highlight-media"') < hl.index("Cave plasma") < hl.index("Charging in caves.")
