@@ -112,16 +112,25 @@ def article(rec: dict[str, Any], lang: str, person_id: str | None, is_self) -> d
 
 
 def software(rec: dict[str, Any], lang: str, person_id: str | None) -> dict[str, Any]:
+    """Software the researcher wrote is `author`; with `extra.role` other than "author" (e.g. a
+    developer of someone else's code) it is `contributor`. `codeRepository` only for a GitHub
+    repository; any other first URL (a paper, a homepage) is `url`."""
     ex = rec.get("extra") or {}
+    gh = (rec.get("identifiers") or {}).get("github")
+    first = (rec.get("urls") or [None])[0]
+    person = {"@id": person_id} if person_id else None
+    role = str(ex.get("role") or "author").lower()
     return {
         "@type": "SoftwareSourceCode",
         "name": model.text(rec.get("title"), lang),
         "description": model.text(rec.get("abstract"), lang) or None,
-        "codeRepository": (rec.get("urls") or [None])[0],
+        "codeRepository": f"https://github.com/{gh}" if gh else None,
+        "url": None if gh else first,
         "programmingLanguage": ex.get("language"),
         "license": ex.get("license"),
         "softwareVersion": ex.get("latest_release"),
-        "author": {"@id": person_id} if person_id else None,
+        "author": person if role == "author" else None,
+        "contributor": person if role != "author" else None,
     }
 
 

@@ -34,6 +34,7 @@ urls: [...]
 flags: {refereed, invited, international, open_access, major}
 roles: [lead, corresponding, last]
 extra: {...}               # 種別固有（資金の制度名・役割・金額、経歴の部署・職名など）
+                           # software の extra.role（author 以外、例: developer）は JSON-LD で contributor になる
 relations: [{type: version_of, id: ...}]   # プレプリント → 出版版、テーマ → 業績 (related)
 visibility: public | private
 verification: verified | unverified

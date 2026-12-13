@@ -74,7 +74,7 @@ DEFAULTS: dict[str, Any] = {
             "grant": ["system_name", "category", "role", "offer_organization"],
             "experience": ["section", "job"],
             "education": ["department", "course"],
-            "software": ["license", "language", "homepage", "latest_release", "order"],
+            "software": ["license", "language", "homepage", "latest_release", "order", "role"],
             "award": ["association"],
             "committee": ["association", "committee_type"],
             "presentation": ["presentation_type"],

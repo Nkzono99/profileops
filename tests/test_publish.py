@@ -374,3 +374,17 @@ def test_figure_copies_for_srcset_and_link_names(ws):
     first_build = {p: p.read_bytes() for p in (site / "assets").rglob("*.webp")}
     pipeline.build(ws)
     assert {p: p.read_bytes() for p in (site / "assets").rglob("*.webp")} == first_build
+
+
+def test_software_json_ld_author_or_contributor():
+    from profileops.exporters import seo
+
+    pid = "https://example.github.io/#person"
+    own = seo.software({"title": {"en": "tool"}, "identifiers": {"github": "me/tool"},
+                        "urls": ["https://github.com/me/tool", "https://me.github.io/tool/"]}, "en", pid)
+    assert own["author"] == {"@id": pid} and own["contributor"] is None
+    assert own["codeRepository"] == "https://github.com/me/tool" and own["url"] is None
+    joined = seo.software({"title": {"en": "CODE"}, "urls": ["https://doi.org/10.1/x"],
+                           "extra": {"role": "developer"}}, "en", pid)
+    assert joined["contributor"] == {"@id": pid} and joined["author"] is None
+    assert joined["codeRepository"] is None and joined["url"] == "https://doi.org/10.1/x"
