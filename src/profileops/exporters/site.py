@@ -145,6 +145,17 @@ def profile_links(profile: dict[str, Any], lang: str, own: str | list[str] = "",
     return out
 
 
+def _link_label(url: str) -> str:
+    """Short text for an extra link: DOI, PDF, or the host name."""
+    u = str(url)
+    if "doi.org/" in u:
+        return "DOI"
+    if u.split("?")[0].split("#")[0].lower().endswith(".pdf"):
+        return "PDF"
+    host = re.sub(r"^[a-z]+://", "", u, flags=re.I).split("/")[0]
+    return host.removeprefix("www.") or u
+
+
 def _text_html(value: Any) -> Markup:
     """Render plain/limited-HTML text safely: paragraphs and line breaks only."""
     s = str(value or "")
@@ -190,6 +201,7 @@ class SiteBuilder:
                                autoescape=select_autoescape(["html"]), trim_blocks=True,
                                lstrip_blocks=True, keep_trailing_newline=True)
         self.env.filters["textblock"] = _text_html
+        self.env.filters["link_label"] = _link_label
 
     # ------------------------------------------------------------------ helpers
     def by_kind(self, *kinds: str) -> list[dict[str, Any]]:

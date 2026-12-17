@@ -82,6 +82,7 @@ h3.year { font-size: .95rem; color: var(--accent); margin: 24px 0 4px; font-vari
 .news li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 16px; align-items: baseline; padding: 6px 0; }
 .news time, .news-full time { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .news-full li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.news-full .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: .9rem; margin-top: 4px; }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; transition: border-color .15s, box-shadow .15s; }
 .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 6px 20px -12px rgba(16, 40, 60, .35); }
