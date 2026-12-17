@@ -323,8 +323,9 @@ def test_news_derived_from_records_with_override_and_feed(ws):
     page = (res.out / "site" / "news.html").read_text(encoding="utf-8")
     assert "with a press release" in page and f'id="news-{paper["id"]}"' not in page
     # Links after the first are a row of short labels, not bare URLs run together.
-    assert '<div class="links"><a href="https://www.example.ac.jp/files/press-1_en.pdf">PDF</a>' in page
-    assert '<a href="https://doi.org/10.1234/JFG.2023.0001">DOI</a></div>' in page
+    # A real space between them, so copied text and an old cached stylesheet still read "PDF DOI".
+    assert ('<div class="links"><a href="https://www.example.ac.jp/files/press-1_en.pdf">PDF</a> '
+            '<a href="https://doi.org/10.1234/JFG.2023.0001">DOI</a></div>') in page
 
     # site.news: kinds / since / exclude, and nothing private is derived.
     data = public.build_dataset(ws, registry(ws))

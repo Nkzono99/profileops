@@ -11,7 +11,7 @@
       {% set link = (n.urls or [none])[0] %}
       <strong>{% if link %}<a href="{{ link }}">{{ t(n.title) }}</a>{% else %}{{ t(n.title) }}{% endif %}</strong>
       {% if n.abstract %}{{ n.abstract[lang] | default(t(n.abstract)) | textblock }}{% endif %}
-      {% if (n.urls or [])[1:] %}<div class="links">{% for u in n.urls[1:] %}<a href="{{ u }}">{{ u | link_label }}</a>{% endfor %}</div>{% endif %}
+      {% if (n.urls or [])[1:] %}<div class="links">{% for u in n.urls[1:] %}{% if not loop.first %} {% endif %}<a href="{{ u }}">{{ u | link_label }}</a>{% endfor %}</div>{% endif %}
     </div>
   </li>
 {% endfor %}
