@@ -34,8 +34,9 @@ DEFAULTS: dict[str, Any] = {
         "google_site_verification": "",  # Search Console "HTML tag" verification token
         # News: written news records plus items derived from public achievements.
         # kinds: journal, preprint, book, award, grant, invited_talk, dataset.
+        # authorship: announce journal papers as first-author / co-authored (by researcher name).
         "news": {"auto": True, "kinds": ["journal", "preprint", "book", "award", "grant", "invited_talk"],
-                 "since": "", "exclude": []},
+                 "since": "", "exclude": [], "authorship": True},
         "langs": ["en", "ja"],
         "default_lang": "en",
         "pages": ["home", "research", "publications", "presentations", "software", "cv", "news", "contact"],

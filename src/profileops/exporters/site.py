@@ -422,7 +422,7 @@ class SiteBuilder:
             "highlights": sorted([r for r in self.by_kind("theme") if (r.get("extra") or {}).get("image")
                                   and (r.get("extra") or {}).get("featured", True)],
                                  key=lambda r: ((r.get("extra") or {}).get("order", 999), r["id"])),
-            "news": newsmod.items(self.data["records"], self.cfg.get("site") or {}, self.langs),
+            "news": newsmod.items(self.data["records"], self.cfg.get("site") or {}, self.langs, self.self_keys),
             "datasets": self.by_kind("dataset"),
             "education": self.by_kind("education"),
             "experience": self.by_kind("experience"),

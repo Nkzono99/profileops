@@ -9,7 +9,9 @@ Three routes feed the same list:
 - a written news record with `relations: [{type: about, id: <record>}]`
   replaces the derived item of that record (to reword it or add context).
 
-`site.news` chooses what is derived: `auto`, `kinds`, `since`, `exclude`.
+`site.news` chooses what is derived: `auto`, `kinds`, `since`, `exclude`, and
+`authorship` (default on): a journal paper is announced as first-author or
+co-authored when the researcher's name is found in its author list.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from ..core import model
+from ..core import model, normalize
 from ..core.match import is_preprint
 
 # kind -> {lang: template}. Fields: {title} {venue} {extra}
@@ -34,7 +36,18 @@ NO_VENUE = {
     "journal": {"en": "Paper published: “{title}”", "ja": "論文が掲載されました：「{title}」"},
     "invited_talk": {"en": "Invited talk: “{title}”", "ja": "招待講演を行いました：「{title}」"},
 }
-DEFAULT_KINDS =["journal", "preprint", "book", "award", "grant", "invited_talk"]
+# Journal papers by the researcher's place in the author list (site.news.authorship).
+ROLE_TEMPLATES: dict[str, dict[str, str]] = {
+    "first": {"en": "First-author paper published in {venue}: “{title}”",
+              "ja": "主著論文が {venue} に掲載されました：「{title}」"},
+    "coauthor": {"en": "Co-authored paper published in {venue}: “{title}”",
+                 "ja": "共著論文が {venue} に掲載されました：「{title}」"},
+}
+ROLE_NO_VENUE: dict[str, dict[str, str]] = {
+    "first": {"en": "First-author paper published: “{title}”", "ja": "主著論文が掲載されました：「{title}」"},
+    "coauthor": {"en": "Co-authored paper published: “{title}”", "ja": "共著論文が掲載されました：「{title}」"},
+}
+DEFAULT_KINDS = ["journal", "preprint", "book", "award", "grant", "invited_talk"]
 
 
 def news_kind(rec: dict[str, Any]) -> str | None:
@@ -47,6 +60,22 @@ def news_kind(rec: dict[str, Any]) -> str | None:
     if k == "presentation" and flags.get("invited"):
         return "invited_talk"
     return {"book": "book", "award": "award", "grant": "grant", "dataset": "dataset"}.get(k)
+
+
+def author_role(rec: dict[str, Any], self_keys: set[str] | frozenset[str]) -> str | None:
+    """"first" if the researcher is the first author (in any language's list), "coauthor" if listed
+    later, None if the researcher's name is not found (or not known)."""
+    if not self_keys:
+        return None
+    found = False
+    for names in ((rec.get("authors") or {}).values()):
+        for i, name in enumerate(names or []):
+            if normalize.name_key(name) in self_keys:
+                if i == 0:
+                    return "first"
+                found = True
+                break
+    return "coauthor" if found else None
 
 
 def _extra(rec: dict[str, Any], kind: str, lang: str) -> str:
@@ -62,7 +91,7 @@ def _extra(rec: dict[str, Any], kind: str, lang: str) -> str:
     return f"（{v}）" if lang == "ja" else f" ({v})"
 
 
-def derive(rec: dict[str, Any], kind: str, langs: list[str]) -> dict[str, Any] | None:
+def derive(rec: dict[str, Any], kind: str, langs: list[str], role: str | None = None) -> dict[str, Any] | None:
     date = str(rec.get("date") or "")
     if not date:
         return None
@@ -72,21 +101,27 @@ def derive(rec: dict[str, Any], kind: str, langs: list[str]) -> dict[str, Any] |
         if not t:
             continue
         venue = model.text(rec.get("venue"), lang)
-        code = lang if lang in TEMPLATES[kind] else "en"
-        tpl = TEMPLATES[kind][code]
+        templates, no_venue = (ROLE_TEMPLATES[role], ROLE_NO_VENUE[role]) if role else (TEMPLATES[kind], NO_VENUE.get(kind, {}))
+        code = lang if lang in templates else "en"
+        tpl = templates[code]
         if "{venue}" in tpl and not venue:
-            tpl = NO_VENUE[kind][code]
+            tpl = no_venue[code]
         title[lang] = tpl.format(title=t, venue=venue, extra=_extra(rec, kind, lang))
     if not title:
         return None
     doi = (rec.get("identifiers") or {}).get("doi")
-    return {"id": f"news-{rec['id']}", "kind": "news", "date": date, "title": title,
+    item = {"id": f"news-{rec['id']}", "kind": "news", "date": date, "title": title,
             "urls": [f"https://doi.org/{doi}"] if doi else [], "about": rec["id"], "derived": True}
+    if role:
+        item["role"] = role
+    return item
 
 
-def items(records: list[dict[str, Any]], cfg: dict[str, Any], langs: list[str]) -> list[dict[str, Any]]:
-    """Written news and derived items, newest first."""
-    ncfg = {"auto": True, "kinds": DEFAULT_KINDS, "since": "", "exclude": [], **(cfg.get("news") or {})}
+def items(records: list[dict[str, Any]], cfg: dict[str, Any], langs: list[str],
+          self_keys: set[str] | frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """Written news and derived items, newest first. `self_keys`: name keys of the researcher."""
+    ncfg = {"auto": True, "kinds": DEFAULT_KINDS, "since": "", "exclude": [], "authorship": True,
+            **(cfg.get("news") or {})}
     written = [r for r in records if r["kind"] == "news"]
     covered = {rel.get("id") for r in written for rel in r.get("relations") or [] if rel.get("type") == "about"}
     out = [dict(r) for r in written]
@@ -100,7 +135,8 @@ def items(records: list[dict[str, Any]], cfg: dict[str, Any], langs: list[str]) 
                 continue
             if since and str(r.get("date") or "") < since:
                 continue
-            if item := derive(r, k, langs):
+            role = author_role(r, self_keys) if k == "journal" and ncfg.get("authorship") else None
+            if item := derive(r, k, langs, role):
                 out.append(item)
     return sorted(out, key=lambda n: (str(n.get("date") or ""), n["id"]), reverse=True)
 

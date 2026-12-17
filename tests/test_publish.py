@@ -289,6 +289,7 @@ def test_geo_llms_txt_item_lists_and_static_files(ws):
 def test_news_derived_from_records_with_override_and_feed(ws):
     import xml.etree.ElementTree as ET
 
+    from profileops.core import normalize
     from profileops.exporters import news as newsmod
 
     import_file(ws, EXPORT)
@@ -299,8 +300,12 @@ def test_news_derived_from_records_with_override_and_feed(ws):
     page = (site / "news.html").read_text(encoding="utf-8")
     assert f'id="news-{paper["id"]}"' in page
     assert '<time datetime="' in page and '<time datetime="' in (site / "index.html").read_text(encoding="utf-8")
-    assert "Paper published in Journal of Fictional Geophysics" in page
-    assert "論文が Journal of Fictional Geophysics に掲載されました" in (site / "ja" / "news.html").read_text(encoding="utf-8")
+    # Journal papers say whether the researcher is the first author or a co-author.
+    assert "First-author paper published in Journal of Fictional Geophysics" in page
+    assert "Co-authored paper published in Fictional Plasma Letters" in page
+    page_ja = (site / "ja" / "news.html").read_text(encoding="utf-8")
+    assert "主著論文が Journal of Fictional Geophysics に掲載されました" in page_ja
+    assert "共著論文が Fictional Plasma Letters に掲載されました" in page_ja
     feed = ET.fromstring((site / "news.xml").read_text(encoding="utf-8"))
     assert feed.tag == "{http://www.w3.org/2005/Atom}feed"
     assert len(feed.findall("{http://www.w3.org/2005/Atom}entry")) >= 1
@@ -320,6 +325,13 @@ def test_news_derived_from_records_with_override_and_feed(ws):
     data = public.build_dataset(ws, registry(ws))
     items = newsmod.items(data["records"], {"news": {"kinds": ["journal"], "since": "2099"}}, ["en"])
     assert [i["id"] for i in items] == ["news-2026-accepted"]
+    keys = {normalize.name_key("Taro Kenkyu")}
+    titles = [i["title"]["en"] for i in newsmod.items(data["records"], {}, ["en"], keys) if i.get("derived")]
+    assert any(t.startswith("Co-authored paper published in Fictional Plasma Letters") for t in titles)
+    titles = [i["title"]["en"] for i in newsmod.items(data["records"], {"news": {"authorship": False}}, ["en"], keys)
+              if i.get("derived")]
+    assert any(t.startswith("Paper published in Fictional Plasma Letters") for t in titles)
+    assert not any(t.startswith(("First-author", "Co-authored")) for t in titles)
     items = newsmod.items(data["records"], {"news": {"auto": False}}, ["en"])
     assert all(not i.get("derived") for i in items)
     public_ids = {r["id"] for r in data["records"]}
